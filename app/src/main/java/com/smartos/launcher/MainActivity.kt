@@ -307,8 +307,8 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             SideEffect { workstationActive = wide }
             Column(Modifier.fillMaxSize().padding(top = topPaneInset, bottom = bottomPaneInset).padding(if (wide) 12.dp else 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("▰▰ smART_OS", color = Cream, fontSize = if (wide) 23.sp else 20.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text("$network  ${if (power >= 0) "$power%" else "—"}", color = Amber, fontFamily = FontFamily.Monospace); TextButton(onClick = { showSettings = true }) { Text("⚙", color = Amber) } }
+                    Text("▰▰ smART_OS", modifier = Modifier.weight(1f), color = Cream, fontSize = if (wide) 23.sp else 17.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text("$network  ${if (power >= 0) "$power%" else "—"}", color = Amber, fontFamily = FontFamily.Monospace, fontSize = if (wide) 13.sp else 10.sp, maxLines = 1); TextButton(onClick = { showSettings = true }) { Text("⚙", color = Amber) } }
                 }
                 HorizontalDivider(color = Line)
                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -370,15 +370,29 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                             "System" -> PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber); Text("Battery  ${batteryLabel(context)}\nMemory  ${memory(context)}\nStorage  ${storage()}\nAndroid  ${android.os.Build.VERSION.RELEASE}", lineHeight = 26.sp) }
                             else -> {
                                 if (page == "Home") {
+                                    if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = ""; keyboard?.hide() }), trailingIcon = { TextButton(onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
                                     Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
                                     if (!wide && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 22.sp) }
+                                        PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, color = Cream, fontSize = 11.sp, lineHeight = 22.sp) }
                                         PanelBox(Modifier.weight(1f)) { Clock(); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
                                         if (!separatingVertical && !narrowWindow) PanelBox(Modifier.weight(1f)) {
                                             Text("PROJECT SPACES", color = Amber, fontSize = 11.sp)
                                             if (workspaces.isEmpty()) TextButton(onClick = { page = "Spaces" }) { Text("CREATE SPACE", fontSize = 10.sp) }
                                             else workspaces.take(3).forEach { space -> Text(space.name, Modifier.fillMaxWidth().clickable { projectName = space.name; page = "Spaces" }.padding(vertical = 4.dp), fontSize = 11.sp, maxLines = 1) }
+                                        }
+                                    }
+                                    if (wide) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        PanelBox(Modifier.weight(1f)) {
+                                            Text("APPLICATIONS", color = Amber, fontSize = 11.sp)
+                                            val favoriteIds = prefs[favoritesKey] ?: emptySet()
+                                            val quickApps = apps.filter { it.packageName + "/" + it.className in favoriteIds }.take(4)
+                                            if (quickApps.isEmpty()) TextButton(onClick = { page = "Applications" }) { Text("OPEN LIBRARY", fontSize = 10.sp) }
+                                            else Row(Modifier.horizontalScroll(rememberScrollState())) { quickApps.forEach { app -> TextButton(onClick = { launchTracked(app) }, contentPadding = PaddingValues(4.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], 26.dp); Text(app.label, fontSize = 9.sp, maxLines = 1) } } } }
+                                        }
+                                        PanelBox(Modifier.weight(1f)) {
+                                            Text("QUICK ACCESS", color = Amber, fontSize = 11.sp)
+                                            Row { TextButton(onClick = { page = "Files" }, contentPadding = PaddingValues(3.dp)) { Text("FILES", fontSize = 10.sp) }; TextButton(onClick = { page = "AI Assistant" }, contentPadding = PaddingValues(3.dp)) { Text("AI", fontSize = 10.sp) }; TextButton(onClick = { page = "Dashboard" }, contentPadding = PaddingValues(3.dp)) { Text("MODULES", fontSize = 10.sp) } }
                                         }
                                     }
                                 }
@@ -419,7 +433,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 2 -> { page = "Applications"; dockEdit = -1 }
                                 3 -> openIntent(context, Intent("android.media.action.STILL_IMAGE_CAMERA"))
                             }
-                        }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { if (selectedDockApp != null) AppIcon(selectedDockApp, prefs[stringPreferencesKey("icon_${selectedDockApp.packageName}")], 20.dp) else Icon(listOf(Icons.Default.Phone, Icons.Default.Chat, Icons.Default.Apps, Icons.Default.CameraAlt)[index], contentDescription = null, modifier = Modifier.size(20.dp)); Text(selectedDockApp?.label ?: label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                        }, shape = RoundedCornerShape(5.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { if (selectedDockApp != null) AppIcon(selectedDockApp, prefs[stringPreferencesKey("icon_${selectedDockApp.packageName}")], 20.dp) else Icon(listOf(Icons.Default.Phone, Icons.Default.Chat, Icons.Default.Apps, Icons.Default.CameraAlt)[index], contentDescription = null, modifier = Modifier.size(20.dp)); Text(selectedDockApp?.label ?: label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                     }
                 }
             }
@@ -493,7 +507,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     }
 }
 
-@Composable private fun PanelBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) { Column(modifier.border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel).padding(10.dp), content = content) }
+@Composable private fun PanelBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) { CompositionLocalProvider(LocalContentColor provides Cream) { Column(modifier.border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel).padding(10.dp), content = content) } }
 @Composable private fun Clock() {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }

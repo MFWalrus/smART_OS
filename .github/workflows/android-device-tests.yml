@@ -31,29 +31,7 @@ jobs:
           arch: x86_64
           target: default
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
-          script: |
-            chmod +x gradlew
-            set +e
-            ./gradlew --no-daemon connectedDebugAndroidTest
-            test_status=$?
-            set -e
-            mkdir -p screenshots
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am force-stop com.smartos.launcher
-            adb shell am start -n com.smartos.launcher/.MainActivity
-            sleep 5
-            adb shell screencap -p /sdcard/smart-mobile.png
-            adb pull /sdcard/smart-mobile.png screenshots/mobile.png
-            adb shell wm size 1800x1600
-            adb shell wm density 240
-            adb shell am force-stop com.smartos.launcher
-            adb shell am start -n com.smartos.launcher/.MainActivity
-            sleep 5
-            adb shell screencap -p /sdcard/smart-wide.png
-            adb pull /sdcard/smart-wide.png screenshots/wide.png
-            adb shell wm size reset
-            adb shell wm density reset
-            exit "$test_status"
+          script: bash scripts/emulator-tests.sh
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
