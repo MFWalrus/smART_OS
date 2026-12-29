@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -36,7 +38,8 @@ class LauncherSmokeTest {
         awaitTerminalReady()
         compose.onNodeWithText("Enter command…").performTextInput("btest")
         compose.onNodeWithText("RUN").performClick()
-        compose.onNodeWithText("Battery:", substring = true).performScrollTo().assertIsDisplayed()
+        try { compose.onNodeWithText("Battery:", substring = true).performScrollTo().assertIsDisplayed() }
+        catch (failure: AssertionError) { compose.onRoot(useUnmergedTree = true).printToLog("SMART_TEST"); throw failure }
         compose.onNodeWithText("Enter command…").performTextInput("unalias btest")
         compose.onNodeWithText("RUN").performClick()
     }

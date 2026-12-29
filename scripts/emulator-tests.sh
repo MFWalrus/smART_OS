@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -u
 chmod +x gradlew
+adb logcat -c
 ./gradlew --no-daemon connectedDebugAndroidTest
 test_status=$?
 mkdir -p screenshots
+adb logcat -d -s SMART_TEST:D > screenshots/terminal-diagnostics.txt || true
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb shell am force-stop com.smartos.launcher
 adb shell am start -n com.smartos.launcher/.MainActivity || exit 1
