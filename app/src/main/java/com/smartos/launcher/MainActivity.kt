@@ -449,10 +449,17 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 var presetName by remember { mutableStateOf("") }
                 val activeArtwork = prefs[if (workstationActive) wideBanner else mobileBanner]
                 OutlinedTextField(presetName, { presetName = it }, label = { Text("Canvas preset name") }, singleLine = true)
-                TextButton(enabled = activeArtwork != null && presetName.isNotBlank(), onClick = { val entry = JSONObject().put("name", presetName.trim()).put("uri", activeArtwork).toString(); scope.launch { context.store.edit { p -> p[canvasPresetsKey] = (p[canvasPresetsKey] ?: emptySet()) + entry } }; presetName = "" }) { Text("SAVE ACTIVE BANNER AS PRESET") }
+                TextButton(enabled = activeArtwork != null && presetName.isNotBlank(), onClick = { val entry = JSONObject().put("name", presetName.trim()).put("uri", activeArtwork).put("brightness", prefs[canvasFloatKey(workstationActive, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f).put("x", prefs[canvasFloatKey(workstationActive, "x")] ?: prefs[canvasPositionKey] ?: 0f).put("y", prefs[canvasFloatKey(workstationActive, "y")] ?: 0f).put("mono", prefs[canvasFlagKey(workstationActive, "mono")] ?: prefs[canvasMonoKey] ?: false).put("overlay", prefs[canvasFlagKey(workstationActive, "overlay")] ?: prefs[canvasOverlayKey] ?: false).toString(); scope.launch { context.store.edit { p -> p[canvasPresetsKey] = (p[canvasPresetsKey] ?: emptySet()) + entry } }; presetName = "" }) { Text("SAVE ACTIVE BANNER AS PRESET") }
                 (prefs[canvasPresetsKey] ?: emptySet()).sorted().forEach { saved ->
                     val preset = remember(saved) { runCatching { JSONObject(saved) }.getOrNull() }
-                    if (preset != null) Row { TextButton(onClick = { val uri = preset.optString("uri"); val key = if (workstationActive) wideBanner else mobileBanner; scope.launch { context.store.edit { it[key] = uri } } }, modifier = Modifier.weight(1f)) { Text("USE ${preset.optString("name")}") }; TextButton(onClick = { scope.launch { context.store.edit { p -> p[canvasPresetsKey] = (p[canvasPresetsKey] ?: emptySet()) - saved } } }) { Text("REMOVE") } }
+                    if (preset != null) Row { TextButton(onClick = { val uri = preset.optString("uri"); val widePreset = workstationActive; val key = if (widePreset) wideBanner else mobileBanner; scope.launch { context.store.edit { p ->
+                        p[key] = uri
+                        if (preset.has("brightness")) p[canvasFloatKey(widePreset, "brightness")] = preset.optDouble("brightness", 1.0).toFloat().coerceIn(.2f, 1f)
+                        if (preset.has("x")) p[canvasFloatKey(widePreset, "x")] = preset.optDouble("x", 0.0).toFloat().coerceIn(-1f, 1f)
+                        if (preset.has("y")) p[canvasFloatKey(widePreset, "y")] = preset.optDouble("y", 0.0).toFloat().coerceIn(-1f, 1f)
+                        if (preset.has("mono")) p[canvasFlagKey(widePreset, "mono")] = preset.optBoolean("mono")
+                        if (preset.has("overlay")) p[canvasFlagKey(widePreset, "overlay")] = preset.optBoolean("overlay")
+                    } } }, modifier = Modifier.weight(1f)) { Text("USE ${preset.optString("name")}") }; TextButton(onClick = { scope.launch { context.store.edit { p -> p[canvasPresetsKey] = (p[canvasPresetsKey] ?: emptySet()) - saved } } }) { Text("REMOVE") } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[scanlineKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[scanlineKey] = checked } } }); Text("Scanlines") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[glowKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[glowKey] = checked } } }); Text("Terminal phosphor glow") }
@@ -479,7 +486,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 TextButton(enabled = TerminalCore.validWorkingDirectory(directoryText), onClick = { val saved = directoryText; scope.launch { context.store.edit { it[termuxDirectoryKey] = saved } } }) { Text("SAVE WORKING DIRECTORY") }
                 Text("Termux requests require permission in Android settings and allow-external-apps in Termux. Each request asks for confirmation. Results return after the command finishes when supported.", fontSize = 12.sp)
                 TextButton(onClick = { openIntent(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text("Open Android app permissions") }
-                Text("Weather and AI connections are not yet configured.", fontSize = 12.sp)
+                Text("Configure weather and AI connections in their panels. Internet access is optional.", fontSize = 12.sp)
             }
         }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("CLOSE") } })
     }
