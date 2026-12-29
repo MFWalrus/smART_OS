@@ -19,6 +19,12 @@ class LauncherSmokeTest {
         compose.onNodeWithText("RUN").performClick()
         compose.onNodeWithText("Battery:", substring = true).assertIsDisplayed()
     }
+    @Test fun applicationLibrarySurvivesActivityRecreation() {
+        compose.onNodeWithText("APPS", substring = false).performClick()
+        compose.onNodeWithText("Search applications").assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Search applications").assertIsDisplayed()
+    }
     @Test fun applicationLibraryOpens() {
         compose.onNodeWithText("APPS", substring = false).performClick()
         compose.onNodeWithText("Search applications").assertIsDisplayed()
