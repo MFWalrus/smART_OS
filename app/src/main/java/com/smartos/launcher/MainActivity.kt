@@ -95,6 +95,8 @@ private val canvasMonoKey = booleanPreferencesKey("canvas_mono")
 private val canvasOverlayKey = booleanPreferencesKey("canvas_overlay")
 private val canvasBrightnessKey = floatPreferencesKey("canvas_brightness")
 private val canvasPositionKey = floatPreferencesKey("canvas_position")
+private fun canvasFloatKey(wide: Boolean, name: String) = floatPreferencesKey("canvas_${if (wide) "wide" else "mobile"}_$name")
+private fun canvasFlagKey(wide: Boolean, name: String) = booleanPreferencesKey("canvas_${if (wide) "wide" else "mobile"}_$name")
 private val favoritesKey = stringSetPreferencesKey("favorite_apps")
 private val recentKey = stringPreferencesKey("recent_apps")
 private val historyKey = stringPreferencesKey("history_json")
@@ -368,8 +370,8 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                             "System" -> PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber); Text("Battery  ${batteryLabel(context)}\nMemory  ${memory(context)}\nStorage  ${storage()}\nAndroid  ${android.os.Build.VERSION.RELEASE}", lineHeight = 26.sp) }
                             else -> {
                                 if (page == "Home") {
-                                    Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasMonoKey] ?: false, prefs[canvasBrightnessKey] ?: 1f, prefs[canvasPositionKey] ?: 0f, prefs[canvasOverlayKey] ?: false)
-                                    if (!wide && prefs[canvasOverlayKey] != true) Clock()
+                                    Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
+                                    if (!wide && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 22.sp) }
                                         PanelBox(Modifier.weight(1f)) { Clock(); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
@@ -455,12 +457,14 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[scanlineKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[scanlineKey] = checked } } }); Text("Scanlines") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[glowKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[glowKey] = checked } } }); Text("Terminal phosphor glow") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[cursorKey] ?: true, onCheckedChange = { checked -> scope.launch { context.store.edit { it[cursorKey] = checked } } }); Text("Animate cursor") }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasOverlayKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[canvasOverlayKey] = checked } } }); Text("Clock overlay on artwork") }
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasMonoKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[canvasMonoKey] = checked } } }); Text("Amber artwork") }
-                Text("Artwork brightness")
-                Slider(value = prefs[canvasBrightnessKey] ?: 1f, onValueChange = { v -> scope.launch { context.store.edit { it[canvasBrightnessKey] = v } } }, valueRange = .2f..1f)
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasFlagKey(workstationActive, "overlay")] ?: prefs[canvasOverlayKey] ?: false, onCheckedChange = { checked -> val key = canvasFlagKey(workstationActive, "overlay"); scope.launch { context.store.edit { it[key] = checked } } }); Text("Clock overlay on artwork") }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasFlagKey(workstationActive, "mono")] ?: prefs[canvasMonoKey] ?: false, onCheckedChange = { checked -> val key = canvasFlagKey(workstationActive, "mono"); scope.launch { context.store.edit { it[key] = checked } } }); Text("Amber artwork") }
+                Text("${if (workstationActive) "Workstation" else "Mobile"} artwork brightness")
+                Slider(value = prefs[canvasFloatKey(workstationActive, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, onValueChange = { v -> val key = canvasFloatKey(workstationActive, "brightness"); scope.launch { context.store.edit { it[key] = v } } }, valueRange = .2f..1f)
                 Text("Artwork horizontal position")
-                Slider(value = prefs[canvasPositionKey] ?: 0f, onValueChange = { v -> scope.launch { context.store.edit { it[canvasPositionKey] = v } } }, valueRange = -1f..1f)
+                Slider(value = prefs[canvasFloatKey(workstationActive, "x")] ?: prefs[canvasPositionKey] ?: 0f, onValueChange = { v -> val key = canvasFloatKey(workstationActive, "x"); scope.launch { context.store.edit { it[key] = v } } }, valueRange = -1f..1f)
+                Text("Artwork vertical position")
+                Slider(value = prefs[canvasFloatKey(workstationActive, "y")] ?: 0f, onValueChange = { v -> val key = canvasFloatKey(workstationActive, "y"); scope.launch { context.store.edit { it[key] = v } } }, valueRange = -1f..1f)
                 Text("Layout mode: ${prefs[displayModeKey] ?: "auto"}", color = Amber)
                 Row { listOf("auto", "mobile", "workstation").forEach { mode -> TextButton(onClick = { scope.launch { context.store.edit { it[displayModeKey] = mode } } }, contentPadding = PaddingValues(3.dp)) { Text(mode.uppercase(), fontSize = 10.sp) } } }
                 Text("Function shortcuts", color = Amber)
@@ -491,7 +495,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
         Text(SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now)).uppercase(), color = Cream, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
     }
 }
-@Composable private fun Banner(uri: String?, wide: Boolean, scanlines: Boolean, monochrome: Boolean, brightness: Float, position: Float, overlay: Boolean) {
+@Composable private fun Banner(uri: String?, wide: Boolean, scanlines: Boolean, monochrome: Boolean, brightness: Float, position: Float, verticalPosition: Float, overlay: Boolean) {
     val context = LocalContext.current
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, uri) {
         value = withContext(Dispatchers.IO) { uri?.let { raw -> runCatching {
@@ -503,7 +507,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
         }.getOrNull() } }
     }
     Box(Modifier.fillMaxWidth().height(if (wide) 125.dp else 112.dp).padding(top = 6.dp).border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel), contentAlignment = Alignment.Center) {
-        bitmap?.let { picture -> Image(picture, contentDescription = "Your banner artwork", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(position, 0f), colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(.299f,.587f,.114f,0f,0f, .209f,.411f,.080f,0f,0f, .036f,.070f,.014f,0f,0f, 0f,0f,0f,1f,0f))) else null, alpha = brightness) }
+        bitmap?.let { picture -> Image(picture, contentDescription = "Your banner artwork", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(position, verticalPosition), colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(.299f,.587f,.114f,0f,0f, .209f,.411f,.080f,0f,0f, .036f,.070f,.014f,0f,0f, 0f,0f,0f,1f,0f))) else null, alpha = brightness) }
         if (bitmap == null) Image(painter = androidx.compose.ui.res.painterResource(R.drawable.default_canvas), contentDescription = "Retro-futurist city at sunset", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = brightness)
         if (overlay) Clock()
         if (scanlines) Canvas(Modifier.fillMaxSize()) { var y = 0f; while (y < size.height) { drawLine(Color.Black.copy(alpha = .24f), androidx.compose.ui.geometry.Offset(0f,y), androidx.compose.ui.geometry.Offset(size.width,y), 1f); y += 4.dp.toPx() } }

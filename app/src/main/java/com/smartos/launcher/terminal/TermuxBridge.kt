@@ -23,7 +23,8 @@ object TermuxBridge {
             setClassName("com.termux", "com.termux.app.RunCommandService")
             putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/${words.first()}")
             putExtra("com.termux.RUN_COMMAND_ARGUMENTS", words.drop(1).toTypedArray())
-            putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
+            // Omit the extra for the default home directory; Termux documents ~/ expansion, not bare ~.
+            if (workingDirectory != "~") putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDirectory)
             putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
             putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", callback)
         }
