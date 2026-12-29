@@ -29,7 +29,8 @@ import org.json.JSONObject
         list.forEach { (label, uri) -> json.put(JSONObject().put("name", label).put("uri", uri)) }
         prefs.edit().putString("targets", json.toString()).apply()
     }
-    Column(Modifier.fillMaxSize().padding(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(12.dp)) {
+        item { Column {
         Text("REMOTE WORKSTATIONS", style = MaterialTheme.typography.titleMedium)
         Text("Opens a compatible installed SSH, RDP, or VNC client. Enter credentials in that client.")
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Connection name") }, singleLine = true)
@@ -45,7 +46,7 @@ import org.json.JSONObject
         }) { Text("SAVE CONNECTION") }
         if (feedback.isNotBlank()) Text(feedback)
         if (entries.isEmpty()) Text("No saved connections.")
-        LazyColumn {
+        } }
             items(entries.indices.toList(), key = { it }) { index ->
                 val (label, target) = entries[index]
                 Row(Modifier.fillMaxWidth()) {
@@ -57,7 +58,6 @@ import org.json.JSONObject
                 }
                 Text(target, style = MaterialTheme.typography.bodySmall)
             }
-        }
     }
 }
 
