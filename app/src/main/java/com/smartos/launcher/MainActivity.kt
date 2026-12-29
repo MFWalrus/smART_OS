@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -409,7 +410,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                             "System" -> PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber); Text("Battery  ${batteryLabel(context)}\nMemory  ${memory(context)}\nStorage  ${storage()}\nAndroid  ${android.os.Build.VERSION.RELEASE}", lineHeight = 26.sp) }
                             else -> {
                                 if (page == "Home") {
-                                    if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
+                                    if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(modifier = Modifier.testTag("terminal-run"), enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
                                     if (!compactTerminal) Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
                                     if (!wide && !compactTerminal && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide && !separatingVertical && !compactTerminal) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -453,7 +454,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                     TextButton(onClick = { if (history.isNotEmpty()) { historyPosition = if (historyPosition < 0) history.lastIndex else (historyPosition - 1).coerceAtLeast(0); input = history[historyPosition] } }) { Text("↑ HISTORY", fontSize = 10.sp) }
                                     if (suggestions.isNotEmpty()) TextButton(onClick = { input = suggestions.first() + " " }) { Text("TAB ${suggestions.first()}", maxLines = 1, fontSize = 10.sp) }
                                 }
-                                if (!wide || page != "Home") OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
+                                if (!wide || page != "Home") OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(modifier = Modifier.testTag("terminal-run"), enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
                                 if (!wide && !compactTerminal) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { defaultFunctions.forEachIndexed { i, command -> val configured = prefs[functionKeys[i]] ?: command; TextButton(onClick = { run(configured) }, contentPadding = PaddingValues(2.dp)) { Text("F${i+1} ${configured.take(8).uppercase()}", fontSize = 9.sp) } } }
                             }
                         }
