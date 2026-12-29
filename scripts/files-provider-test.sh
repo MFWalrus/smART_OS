@@ -39,3 +39,27 @@ adb shell uiautomator dump /sdcard/picker.xml
 adb pull /sdcard/picker.xml document-evidence/picker.xml
 adb shell screencap -p /sdcard/picker.png
 adb pull /sdcard/picker.png document-evidence/picker.png
+tap_text document-evidence/picker.xml 'Documents'
+sleep 2
+adb shell uiautomator dump /sdcard/documents.xml
+adb pull /sdcard/documents.xml document-evidence/documents.xml
+tap_text document-evidence/documents.xml 'smartos-test'
+sleep 2
+adb shell uiautomator dump /sdcard/test-folder.xml
+adb pull /sdcard/test-folder.xml document-evidence/test-folder.xml
+tap_text document-evidence/test-folder.xml 'USE THIS FOLDER'
+sleep 2
+adb shell uiautomator dump /sdcard/permission.xml
+adb pull /sdcard/permission.xml document-evidence/permission.xml
+if grep -q 'text="ALLOW"' document-evidence/permission.xml; then
+  tap_text document-evidence/permission.xml 'ALLOW'
+elif grep -q 'text="Allow"' document-evidence/permission.xml; then
+  tap_text document-evidence/permission.xml 'Allow'
+fi
+sleep 4
+adb shell uiautomator dump /sdcard/browser.xml
+adb pull /sdcard/browser.xml document-evidence/browser.xml
+adb shell screencap -p /sdcard/browser.png
+adb pull /sdcard/browser.png document-evidence/browser.png
+grep -q 'source' document-evidence/browser.xml
+grep -q 'destination' document-evidence/browser.xml

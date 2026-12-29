@@ -292,9 +292,10 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     }
     val iconPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val app = iconEditing
-        if (uri != null && app != null) {
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
-            scope.launch { context.store.edit { it[stringPreferencesKey("icon_${app.packageName}")] = uri.toString() } }
+        if (uri != null && app != null) scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { CanvasRepository.importImage(context, uri).toString() } }
+            result.onSuccess { saved -> context.store.edit { it[stringPreferencesKey("icon_${app.packageName}")] = saved } }
+                .onFailure { error -> android.widget.Toast.makeText(context, "Icon import failed: ${error.message ?: "unknown error"}", android.widget.Toast.LENGTH_LONG).show() }
         }
         iconEditing = null
     }
