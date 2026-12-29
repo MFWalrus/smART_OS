@@ -7,11 +7,15 @@ import java.net.URL
 
 /** Synchronous HTTP client. Call from an IO dispatcher, only after an explicit user request. */
 object AiClient {
-    fun chat(endpoint: String, model: String, message: String, key: String, ollama: Boolean): String {
+    fun validateEndpoint(endpoint: String, key: String) {
         val parsed = URL(endpoint)
         require(parsed.protocol == "https" || parsed.protocol == "http") { "URL must use HTTP or HTTPS" }
-        require(parsed.userInfo == null) { "Credentials in URLs are not supported" }
+        require(parsed.host.isNotBlank()) { "Endpoint must include a host" }
+        require(parsed.userInfo == null && parsed.query == null && parsed.ref == null) { "Endpoint must not contain credentials, a query, or a fragment" }
         require(parsed.protocol != "http" || key.isBlank()) { "API keys require HTTPS" }
+    }
+    fun chat(endpoint: String, model: String, message: String, key: String, ollama: Boolean): String {
+        validateEndpoint(endpoint, key)
         val connection = URL(endpoint.trimEnd('/') + if (ollama) "/api/chat" else "/chat/completions").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15000

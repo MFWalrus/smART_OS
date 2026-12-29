@@ -47,6 +47,11 @@ class AiClientTest {
             } finally { worker.shutdownNow() }
         }
     }
+    @Test fun rejectsCredentialsAndQueriesInEndpointUrls() {
+        listOf("https://user:secret@example.com/v1", "https://example.com/v1?key=secret", "https://example.com/v1#fragment").forEach { url ->
+            assertTrue(runCatching { AiClient.validateEndpoint(url, "") }.isFailure)
+        }
+    }
     @Test fun refusesApiKeysOverPlainHttp() {
         val error = runCatching { AiClient.chat("http://127.0.0.1:1", "demo", "hello", "secret", false) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)

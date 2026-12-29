@@ -56,7 +56,15 @@ import java.net.URL
         OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), label = { Text("API key (optional)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
         if (secure == null) Text("Encrypted credential storage unavailable. Keys cannot be saved.", color = MaterialTheme.colorScheme.error)
         Row { Checkbox(ollama, { ollama = it }); Text("Ollama API (off: OpenAI-compatible)") }
-        TextButton(onClick = { storage.edit().putString("url", url.trim().trimEnd('/')).putString("model", model.trim()).putBoolean("ollama", ollama).apply(); secure?.edit()?.putString("token", token)?.apply(); result = if (secure == null && token.isNotEmpty()) "Settings saved; key could not be saved." else "Settings saved on device." }) { Text("SAVE SETTINGS") }
+        TextButton(onClick = {
+            val endpoint = url.trim().trimEnd('/')
+            val validation = runCatching { if (endpoint.isNotBlank()) AiClient.validateEndpoint(endpoint, token) }
+            validation.onSuccess {
+                storage.edit().putString("url", endpoint).putString("model", model.trim()).putBoolean("ollama", ollama).apply()
+                secure?.edit()?.putString("token", token)?.apply()
+                result = if (secure == null && token.isNotEmpty()) "Settings saved; key could not be saved." else "Settings saved on device."
+            }.onFailure { result = "Settings not saved: ${it.message}" }
+        }) { Text("SAVE SETTINGS") }
         OutlinedTextField(prompt, { prompt = it }, Modifier.fillMaxWidth().height(120.dp), label = { Text("Message") })
         Button(enabled = !busy && url.isNotBlank() && model.isNotBlank() && prompt.isNotBlank(), onClick = {
             val endpoint = url.trim().trimEnd('/')
