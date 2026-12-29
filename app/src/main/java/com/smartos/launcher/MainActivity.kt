@@ -285,32 +285,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
         val wideSelection = page == "__wide_pick"
         if (wideSelection) page = "Home"
         if (uri != null) scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val directory = java.io.File(context.filesDir, "canvas").apply { mkdirs() }
-                    val temporary = java.io.File.createTempFile("import-", ".tmp", directory)
-                    try {
-                        val source = context.contentResolver.openInputStream(uri) ?: error("Cannot read image")
-                        source.use { input -> temporary.outputStream().use { output ->
-                            val buffer = ByteArray(65536)
-                            var total = 0L
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= 25L * 1024 * 1024) { "Image exceeds the 25 MB limit" }
-                                output.write(buffer, 0, count)
-                            }
-                        } }
-                        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        android.graphics.BitmapFactory.decodeFile(temporary.absolutePath, options)
-                        require(options.outWidth > 0 && options.outHeight > 0) { "The selected file is not a readable image" }
-                        val saved = java.io.File(directory, java.util.UUID.randomUUID().toString() + ".img")
-                        check(temporary.renameTo(saved)) { "Could not save the image" }
-                        Uri.fromFile(saved).toString()
-                    } finally { temporary.delete() }
-                }
-            }
+            val result = withContext(Dispatchers.IO) { runCatching { CanvasRepository.importImage(context, uri).toString() } }
             result.onSuccess { saved -> context.store.edit { it[if (wideSelection) wideBanner else mobileBanner] = saved } }
                 .onFailure { error -> android.widget.Toast.makeText(context, "Artwork import failed: ${error.message ?: "unknown error"}", android.widget.Toast.LENGTH_LONG).show() }
         }
