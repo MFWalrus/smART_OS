@@ -39,11 +39,12 @@ import androidx.compose.ui.unit.dp
                 Column(Modifier.padding(if (module in compact) 6.dp else 12.dp)) {
                     Text(module.uppercase(), color = MaterialTheme.colorScheme.primary)
                     when (module) {
-                        "Clock" -> Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date()))
+                        "Clock" -> DashboardClock()
+                        "Calendar" -> { Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.util.Date())); TextButton(onClick = { open("Calendar") }) { Text("OPEN CALENDAR") } }
                         "Battery" -> Text(battery)
                         "Memory" -> Text(memory)
                         "Storage" -> Text(storage)
-                        "Applications", "Projects", "Files", "Terminal", "AI", "Weather", "Calendar" -> TextButton(onClick = { open(module) }) { Text("OPEN $module") }
+                        "Applications", "Projects", "Files", "Terminal", "AI", "Weather" -> TextButton(onClick = { open(module) }) { Text("OPEN $module") }
                         "Recent files" -> {
                             val recent = remember { runCatching { JSONArray(context.getSharedPreferences("files", Context.MODE_PRIVATE).getString("recent_files", "[]")) }.getOrDefault(JSONArray()) }
                             if (recent.length() == 0) Text("No recent files")
@@ -55,4 +56,15 @@ import androidx.compose.ui.unit.dp
             }
         } }
     }
+}
+
+@Composable private fun DashboardClock() {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(60_000L - now % 60_000L)
+        }
+    }
+    Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(now)))
 }
