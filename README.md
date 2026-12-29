@@ -29,6 +29,10 @@ Termux is optional. `termux` attempts to open the installed app. To enable `linu
 
 Commands execute a named executable in Termux's standard `usr/bin`, with literal arguments and a configurable home-relative working directory. Shell operators and variable expansion are not interpreted. Background results are requested via Termux's documented pending-intent mechanism; output can be delayed, truncated, or unavailable. An API 35 emulator test has run an authorized command in an official Termux installation and received its output. This does not verify every device, Termux installation, or command. If service execution fails, open Termux directly.
 
+## Remote workstation shortcuts
+
+The `remote` command and the workstation sidebar open a local list of SSH, RDP, and VNC addresses. Selecting one asks Android to open a compatible installed client. smART_OS does not implement those protocols itself; availability and connection security depend on the chosen client. Do not put credentials in an address: enter them in the remote client. These shortcuts have not yet been tested with every client.
+
 ## Privacy and permissions
 
 The launcher needs no account. DataStore and Room store launcher settings, aliases, command history and spaces locally. User-selected documents use the Storage Access Framework; no all-files access is requested. Linux commands are excluded from stored terminal history. Optional AI connections and weather requests use the internet only when the user requests them. AI API keys are stored using Android encrypted shared preferences; API keys are restricted to HTTPS connections, and their encrypted preference file is excluded from backups. HTTP messages without an API key are unencrypted. No analytics or advertising are included.

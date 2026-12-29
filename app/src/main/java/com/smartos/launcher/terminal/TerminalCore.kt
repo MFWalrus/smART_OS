@@ -2,7 +2,7 @@ package com.smartos.launcher.terminal
 
 /** Pure, deterministic terminal parsing. Aliases expand once, never recursively. */
 object TerminalCore {
-    val commands = listOf("help", "clear", "reset", "dashboard", "theme", "mode", "files", "ls", "cd", "open", "project", "projects", "spaces", "ai", "weather", "apps", "launch", "search", "battery", "storage", "memory", "system", "termux", "linux", "settings", "home", "history", "alias", "unalias")
+    val commands = listOf("help", "clear", "reset", "dashboard", "theme", "mode", "files", "ls", "cd", "open", "project", "projects", "spaces", "ai", "weather", "remote", "apps", "launch", "search", "battery", "storage", "memory", "system", "termux", "linux", "settings", "home", "history", "alias", "unalias")
     fun expand(line: String, aliases: Map<String, String>): String {
         val trimmed = line.trim()
         val key = trimmed.substringBefore(' ').lowercase()

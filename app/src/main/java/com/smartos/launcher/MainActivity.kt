@@ -46,6 +46,7 @@ import com.smartos.launcher.workspace.SpacesScreen
 import com.smartos.launcher.workspace.WorkspaceStore
 import com.smartos.launcher.terminal.CommandRegistry
 import com.smartos.launcher.terminal.TerminalCore
+import com.smartos.launcher.remote.RemoteScreen
 import com.smartos.launcher.terminal.TermuxBridge
 import com.smartos.launcher.terminal.TermuxResults
 import org.json.JSONArray
@@ -249,6 +250,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             .register("memory") { memory(context) }
             .register("weather") { page = "Weather"; "Weather opened." }
             .register("ai") { page = "AI Assistant"; "AI connection opened." }
+            .register("remote") { page = "Remote"; "Remote connection shortcuts opened." }
             .register("dashboard") { page = "Dashboard"; "Dashboard opened." }
             .register("theme") { argument -> if (argument.equals("obsidian", true)) "OBSIDIAN is active." else "Available theme: obsidian" }
             .register("mode") { argument -> if (argument.lowercase(Locale.ROOT) in listOf("auto", "mobile", "workstation")) { scope.launch { context.store.edit { it[displayModeKey] = argument.lowercase(Locale.ROOT) } }; "Display mode set to $argument." } else "Usage: mode auto|mobile|workstation" }
@@ -346,9 +348,9 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     if (wide) Row(Modifier.width(leftPaneWidth).fillMaxHeight()) {
                     Column(Modifier.width(sidebarWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 10.dp, top = 8.dp)) {
-                        listOf("Home", "Dashboard", "Spaces", "Projects", "AI Assistant", "Applications", "Files", "Terminal", "Media", "Weather", "System").forEach { item ->
+                        listOf("Home", "Dashboard", "Spaces", "Projects", "AI Assistant", "Applications", "Files", "Terminal", "Media", "Weather", "Remote", "System").forEach { item ->
                             TextButton(onClick = { when (item) { "Projects" -> page = "Spaces"; "Media" -> if (!openIntent(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY))) android.widget.Toast.makeText(context, "No gallery app is available.", android.widget.Toast.LENGTH_SHORT).show(); else -> page = item } }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.textButtonColors(containerColor = if (page == item) Orange.copy(alpha = .3f) else Color.Transparent)) {
-                                val glyph = when (item) { "Home" -> "⌂"; "Dashboard" -> "▦"; "Spaces" -> "▱"; "Projects" -> "▱"; "Media" -> "▹"; "AI Assistant" -> "◇"; "Applications" -> "▤"; "Files" -> "▣"; "Terminal" -> ">_"; "Weather" -> "☼"; else -> "⚙" }
+                                val glyph = when (item) { "Home" -> "⌂"; "Dashboard" -> "▦"; "Spaces" -> "▱"; "Projects" -> "▱"; "Media" -> "▹"; "AI Assistant" -> "◇"; "Applications" -> "▤"; "Files" -> "▣"; "Terminal" -> ">_"; "Weather" -> "☼"; "Remote" -> "↗"; else -> "⚙" }
                                 Text("$glyph  ${item.uppercase()}", color = if (page == item) Amber else Cream, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
                             }
                         }
@@ -404,6 +406,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 } }
                             }
                             "Weather" -> WeatherScreen()
+                            "Remote" -> RemoteScreen()
                             "Dashboard" -> Dashboard(if (power >= 0) "$power%" else "Unavailable", memory(context), storage(), apps.filter { it.packageName + "/" + it.className in (prefs[favoritesKey] ?: emptySet()) }, workspaces, { launchTracked(it) }, { id -> projectName = ""; projectId = id; page = "Spaces" }) { module -> if (module == "Calendar") openOrNotify(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "No calendar app is available.") else page = when (module) { "Projects" -> "Spaces"; "AI" -> "AI Assistant"; else -> module } }
                             "AI Assistant" -> AiScreen(apps = apps, openApp = { launchTracked(it) })
                             "Spaces" -> SpacesScreen(openCommand = { run(it) }, openFolder = { folderRequest = it; page = "Files" }, openName = projectName, onNameHandled = { projectName = "" }, openId = projectId, onIdHandled = { projectId = -1 })
