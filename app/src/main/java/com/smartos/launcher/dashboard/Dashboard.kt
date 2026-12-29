@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.smartos.launcher.Obsidian
+import com.smartos.launcher.AppEntry
+import com.smartos.launcher.workspace.Space
 import org.json.JSONArray
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /** A locally configurable dashboard using real, available platform data. */
-@Composable fun Dashboard(battery: String, memory: String, storage: String, open: (String) -> Unit) {
+@Composable fun Dashboard(battery: String, memory: String, storage: String, favorites: List<AppEntry>, spaces: List<Space>, launch: (AppEntry) -> Boolean, openProject: (Long) -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
     val all = listOf("Clock", "Calendar", "Battery", "Memory", "Storage", "Weather", "Recent files", "Applications", "Projects", "Files", "Terminal", "AI", "Notes")
@@ -47,7 +49,25 @@ import androidx.compose.ui.unit.dp
                         "Battery" -> Text(battery)
                         "Memory" -> Text(memory)
                         "Storage" -> Text(storage)
-                        "Applications", "Projects", "Files", "Terminal", "AI", "Weather" -> TextButton(onClick = { open(module) }) { Text("OPEN $module") }
+                        "Applications" -> {
+                            if (favorites.isEmpty()) Text("No favorite applications yet.")
+                            favorites.take(6).forEach { app -> TextButton(onClick = { if (!launch(app)) feedback = "Could not open ${app.label}." }) { Text(app.label) } }
+                            TextButton(onClick = { open("Applications") }) { Text("OPEN LIBRARY") }
+                        }
+                        "Projects" -> {
+                            if (spaces.isEmpty()) Text("No project spaces yet.")
+                            spaces.take(6).forEach { space -> TextButton(onClick = { openProject(space.id) }) { Text(space.name) } }
+                            TextButton(onClick = { open("Projects") }) { Text("OPEN SPACES") }
+                        }
+                        "Weather" -> {
+                            val saved = context.getSharedPreferences("weather", Context.MODE_PRIVATE)
+                            val last = saved.getString("last_reading", null)
+                            val time = saved.getLong("last_reading_at", 0L)
+                            Text(last ?: "No weather reading saved.")
+                            if (time > 0) Text("Updated ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))}")
+                            TextButton(onClick = { open("Weather") }) { Text("OPEN WEATHER") }
+                        }
+                        "Files", "Terminal", "AI" -> TextButton(onClick = { open(module) }) { Text("OPEN $module") }
                         "Recent files" -> {
                             val recent = remember { runCatching { JSONArray(context.getSharedPreferences("files", Context.MODE_PRIVATE).getString("recent_files", "[]")) }.getOrDefault(JSONArray()) }
                             if (recent.length() == 0) Text("No recent files")

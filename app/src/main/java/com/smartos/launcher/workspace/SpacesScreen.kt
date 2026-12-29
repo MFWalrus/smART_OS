@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@Composable fun SpacesScreen(openCommand: (String) -> Unit, openFolder: (String) -> Unit, openName: String = "", onNameHandled: () -> Unit = {}) {
+@Composable fun SpacesScreen(openCommand: (String) -> Unit, openFolder: (String) -> Unit, openName: String = "", onNameHandled: () -> Unit = {}, openId: Long = -1, onIdHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dao = remember { WorkspaceStore.get(context).spaces() }
@@ -32,6 +32,7 @@ import kotlinx.coroutines.withContext
     var openFeedback by remember { mutableStateOf("") }
     var pickerFeedback by remember { mutableStateOf("") }
     LaunchedEffect(openName, loadedSpaces) { if (openName.isNotBlank() && loadedSpaces != null) { val match = spaces.firstOrNull { it.name.equals(openName, true) }; if (match == null) openFeedback = "Space not found: $openName" else { selectedId = match.id; openFeedback = "" }; onNameHandled() } }
+    LaunchedEffect(openId, loadedSpaces) { if (openId >= 0 && loadedSpaces != null) { val match = spaces.firstOrNull { it.id == openId }; if (match == null) openFeedback = "Space is no longer available." else { selectedId = match.id; openFeedback = "" }; onIdHandled() } }
     val selected = spaces.firstOrNull { it.id == selectedId }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val id = selectedId

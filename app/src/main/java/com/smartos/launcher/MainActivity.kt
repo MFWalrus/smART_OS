@@ -164,6 +164,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     BackHandler(enabled = page != "Home") { page = "Home" }
     var input by rememberSaveable { mutableStateOf("") }
     var projectName by rememberSaveable { mutableStateOf("") }
+    var projectId by rememberSaveable { mutableLongStateOf(-1) }
     var folderRequest by rememberSaveable { mutableStateOf("") }
     var filePath by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
@@ -259,7 +260,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 else -> { val next = fileDirectory()?.findFile(argument); if (next?.isDirectory == true) { filePath = listOf(filePath, argument).filter { it.isNotBlank() }.joinToString("/"); "Current folder: /$filePath" } else "Folder not found." }
             } }
             .register("open") { argument -> val file = fileDirectory()?.findFile(argument); if (file == null || file.isDirectory) "File not found." else if (openIntent(context, Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, file.type ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))) "Opened ${file.name}." else "No app could open this file." }
-            .register("project") { argument -> if (argument.isBlank()) "Usage: project NAME" else { projectName = argument; page = "Spaces"; "Opening space: $argument" } }
+            .register("project") { argument -> if (argument.isBlank()) "Usage: project NAME" else { projectId = -1; projectName = argument; page = "Spaces"; "Opening space: $argument" } }
             .register("projects") { page = "Spaces"; "Spaces opened." }
             .register("spaces") { page = "Spaces"; "Spaces opened." }
             .register("apps") { page = "Applications"; "Application library opened." }
@@ -401,9 +402,9 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 } }
                             }
                             "Weather" -> WeatherScreen()
-                            "Dashboard" -> Dashboard(if (power >= 0) "$power%" else "Unavailable", memory(context), storage()) { module -> if (module == "Calendar") openOrNotify(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "No calendar app is available.") else page = when (module) { "Projects" -> "Spaces"; "AI" -> "AI Assistant"; else -> module } }
+                            "Dashboard" -> Dashboard(if (power >= 0) "$power%" else "Unavailable", memory(context), storage(), apps.filter { it.packageName + "/" + it.className in (prefs[favoritesKey] ?: emptySet()) }, workspaces, { launchTracked(it) }, { id -> projectName = ""; projectId = id; page = "Spaces" }) { module -> if (module == "Calendar") openOrNotify(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "No calendar app is available.") else page = when (module) { "Projects" -> "Spaces"; "AI" -> "AI Assistant"; else -> module } }
                             "AI Assistant" -> AiScreen(apps = apps, openApp = { launchTracked(it) })
-                            "Spaces" -> SpacesScreen(openCommand = { run(it) }, openFolder = { folderRequest = it; page = "Files" }, openName = projectName, onNameHandled = { projectName = "" })
+                            "Spaces" -> SpacesScreen(openCommand = { run(it) }, openFolder = { folderRequest = it; page = "Files" }, openName = projectName, onNameHandled = { projectName = "" }, openId = projectId, onIdHandled = { projectId = -1 })
                             "Files" -> FilesScreen(openFolder = folderRequest, onFolderHandled = { folderRequest = "" })
                             "System" -> PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber); Text("Battery  ${batteryLabel(context)}\nMemory  ${memory(context)}\nStorage  ${storage()}\nAndroid  ${android.os.Build.VERSION.RELEASE}", lineHeight = 26.sp) }
                             else -> {
@@ -417,7 +418,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                         if (!separatingVertical && !narrowWindow) PanelBox(Modifier.weight(1f)) {
                                             Text("PROJECT SPACES", color = Amber, fontSize = 11.sp)
                                             if (workspaces.isEmpty()) TextButton(onClick = { page = "Spaces" }) { Text("CREATE SPACE", fontSize = 10.sp) }
-                                            else workspaces.take(3).forEach { space -> Text(space.name, Modifier.fillMaxWidth().clickable { projectName = space.name; page = "Spaces" }.padding(vertical = 4.dp), fontSize = 11.sp, maxLines = 1) }
+                                            else workspaces.take(3).forEach { space -> Text(space.name, Modifier.fillMaxWidth().clickable { projectName = ""; projectId = space.id; page = "Spaces" }.padding(vertical = 4.dp), fontSize = 11.sp, maxLines = 1) }
                                         }
                                     }
                                     if (wide && !separatingVertical && !compactTerminal) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
