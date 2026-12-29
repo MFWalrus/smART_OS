@@ -24,7 +24,9 @@ object SafeCopy {
         }
         copyNode(context, sourceUri, destinationUri, 0)
         if (!move) return "Copied."
-        return if (DocumentsContract.deleteDocument(context.contentResolver, sourceUri)) "Moved." else "Copied, but could not delete original."
+        return try {
+            if (DocumentsContract.deleteDocument(context.contentResolver, sourceUri)) "Moved." else "Copied, but could not delete original."
+        } catch (_: Exception) { "Copied, but could not delete original." }
     }
     private fun copyNode(context: Context, sourceUri: Uri, parentUri: Uri, depth: Int): Uri {
         require(depth <= 32) { "Folder nesting exceeds the supported limit." }

@@ -30,29 +30,39 @@ import kotlinx.coroutines.withContext
     var selectedId by rememberSaveable { mutableLongStateOf(-1) }
     var newName by rememberSaveable { mutableStateOf("") }
     var openFeedback by remember { mutableStateOf("") }
+    var pickerFeedback by remember { mutableStateOf("") }
     LaunchedEffect(openName, loadedSpaces) { if (openName.isNotBlank() && loadedSpaces != null) { val match = spaces.firstOrNull { it.name.equals(openName, true) }; if (match == null) openFeedback = "Space not found: $openName" else { selectedId = match.id; openFeedback = "" }; onNameHandled() } }
     val selected = spaces.firstOrNull { it.id == selectedId }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val id = selectedId
         if (uri != null && id >= 0) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val displayName = DocumentFile.fromSingleUri(context, uri)?.name ?: "File"
-            scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = displayName, target = "uri:$uri")) }
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.onSuccess {
+                val displayName = DocumentFile.fromSingleUri(context, uri)?.name ?: "File"
+                scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = displayName, target = "uri:$uri")) }
+                pickerFeedback = ""
+            }.onFailure { pickerFeedback = "Could not retain file access: ${it.message}" }
         }
     }
     val artworkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val id = selectedId
         if (uri != null && id >= 0) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = "Artwork", target = "art:$uri")) }
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.onSuccess {
+                scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = "Artwork", target = "art:$uri")) }
+                pickerFeedback = ""
+            }.onFailure { pickerFeedback = "Could not retain artwork access: ${it.message}" }
         }
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val id = selectedId
         if (uri != null && id >= 0) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-            val displayName = DocumentFile.fromTreeUri(context, uri)?.name ?: "Folder"
-            scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = displayName, target = "folder:$uri")) }
+            runCatching {
+                try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); true }
+                catch (_: SecurityException) { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); false }
+            }.onSuccess { writable ->
+                val displayName = DocumentFile.fromTreeUri(context, uri)?.name ?: "Folder"
+                scope.launch { dao.insertLink(SpaceLink(spaceId = id, label = displayName, target = "folder:$uri")) }
+                pickerFeedback = if (writable) "" else "Folder access is read-only."
+            }.onFailure { pickerFeedback = "Could not retain folder access: ${it.message}" }
         }
     }
     if (selected == null) {
@@ -81,6 +91,7 @@ import kotlinx.coroutines.withContext
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
             OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth().height(110.dp), label = { Text("Notes") })
             if (feedback.isNotEmpty()) Text(feedback, color = MaterialTheme.colorScheme.error)
+            if (pickerFeedback.isNotEmpty()) Text(pickerFeedback, color = MaterialTheme.colorScheme.error)
             Text("LINKS // website URL, file or native command")
             Row { TextButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("ADD FILE") }; TextButton(onClick = { folderPicker.launch(null) }) { Text("ADD FOLDER") }; TextButton(onClick = { artworkPicker.launch(arrayOf("image/*")) }) { Text("ADD ART") } }
             links.firstOrNull { it.target.startsWith("art:") }?.let { WorkspaceArtwork(it.target.removePrefix("art:")) }

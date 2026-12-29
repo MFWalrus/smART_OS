@@ -46,23 +46,42 @@ import androidx.documentfile.provider.DocumentFile
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }.onSuccess { tree = uri.toString(); stack = listOf(uri.toString()); storage.edit().putString("tree", tree).apply() }.onFailure { feedback = "Could not keep access: ${it.message}" }
+            runCatching {
+                try {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    true
+                } catch (_: SecurityException) {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    false
+                }
+            }.onSuccess { writable ->
+                tree = uri.toString(); stack = listOf(uri.toString()); storage.edit().putString("tree", tree).apply()
+                feedback = if (writable) "" else "Folder access is read-only."
+            }.onFailure { feedback = "Could not keep access: ${it.message}" }
         }
     }
     LaunchedEffect(openFolder) { if (openFolder.isNotBlank()) { tree = openFolder; stack = listOf(openFolder); storage.edit().putString("tree", openFolder).apply(); onFolderHandled() } }
     val current = remember(stack, revision) { stack.lastOrNull()?.let { raw -> runCatching { if (stack.size == 1) DocumentFile.fromTreeUri(context, Uri.parse(raw)) else DocumentFile.fromSingleUri(context, Uri.parse(raw)) }.getOrNull() } }
-    val children = remember(stack, revision) { runCatching {
-        if (tree == null || current == null) emptyList() else {
-            val root = Uri.parse(tree)
-            val docId = if (stack.size == 1) DocumentsContract.getTreeDocumentId(root) else DocumentsContract.getDocumentId(Uri.parse(stack.last()))
-            val uri = DocumentsContract.buildChildDocumentsUriUsingTree(root, docId)
-            val found = mutableListOf<DocumentFile>()
-            context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { cursor ->
-                while (cursor.moveToNext()) DocumentFile.fromSingleUri(context, DocumentsContract.buildDocumentUriUsingTree(root, cursor.getString(0)))?.let(found::add)
+    val listing by produceState<Result<List<DocumentFile>>?>(initialValue = null, tree, stack, revision) {
+        value = null
+        val activeTree = tree
+        val activeStack = stack
+        val activeCurrent = current
+        value = withContext(Dispatchers.IO) { runCatching {
+            if (activeTree == null) emptyList() else {
+                requireNotNull(activeCurrent) { "Folder access is unavailable" }
+                val root = Uri.parse(activeTree)
+                val docId = if (activeStack.size == 1) DocumentsContract.getTreeDocumentId(root) else DocumentsContract.getDocumentId(Uri.parse(activeStack.last()))
+                val uri = DocumentsContract.buildChildDocumentsUriUsingTree(root, docId)
+                val found = mutableListOf<DocumentFile>()
+                context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { cursor ->
+                    while (cursor.moveToNext()) DocumentFile.fromSingleUri(context, DocumentsContract.buildDocumentUriUsingTree(root, cursor.getString(0)))?.let(found::add)
+                } ?: error("The storage provider could not list this folder")
+                found.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { it.name?.lowercase() })
             }
-            found.sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { it.name?.lowercase() })
-        }
-    }.getOrDefault(emptyList()) }
+        } }
+    }
+    val children = listing?.getOrNull() ?: emptyList()
     Column(Modifier.fillMaxSize().padding(8.dp)) {
         Row {
             TextButton(onClick = { picker.launch(null) }) { Text("CHOOSE FOLDER") }
@@ -72,11 +91,14 @@ import androidx.documentfile.provider.DocumentFile
             if (clipboard != null && current != null) TextButton(onClick = {
                 val sourceUri = clipboard!!
                 val destUri = current.uri
+                val destTree = tree!!
+                val destinationIsRoot = stack.size == 1
                 val shouldMove = moveSource
                 scope.launch {
                     val result = withContext(Dispatchers.IO) { runCatching {
-                        val docId = if (stack.size == 1) DocumentsContract.getTreeDocumentId(Uri.parse(tree)) else DocumentsContract.getDocumentId(destUri)
-                        val parent = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(tree), docId)
+                        val root = Uri.parse(destTree)
+                        val docId = if (destinationIsRoot) DocumentsContract.getTreeDocumentId(root) else DocumentsContract.getDocumentId(destUri)
+                        val parent = DocumentsContract.buildDocumentUriUsingTree(root, docId)
                         SafeCopy.copy(context, Uri.parse(sourceUri), parent, shouldMove)
                     } }
                     feedback = result.getOrElse { "Copy failed: ${it.message}" }; clipboard = null; revision++
@@ -91,6 +113,8 @@ import androidx.documentfile.provider.DocumentFile
             }
         }
         if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
+        if (listing == null && current != null) Text("Loading folder…")
+        listing?.exceptionOrNull()?.let { error -> Row { Text("Cannot list folder: ${error.message ?: "provider error"}", Modifier.weight(1f), color = MaterialTheme.colorScheme.error); TextButton(onClick = { revision++ }) { Text("RETRY") } } }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search files") }, singleLine = true)
         TextButton(enabled = !searching && query.isNotBlank() && current != null, onClick = {
             val root = current!!.uri; val searchText = query; val startingStack = stack; searching = true
@@ -103,7 +127,7 @@ import androidx.documentfile.provider.DocumentFile
                 searching = false
             }
         }) { Text(if (searching) "SEARCHING…" else "SEARCH SUBFOLDERS") }
-        LazyColumn { items(searchResults ?: children.filter { (it.name ?: "").contains(query, true) }, key = { it.uri.toString() }) { file ->
+        LazyColumn { items(searchResults ?: if (query.isBlank()) children else children.filter { (it.name ?: "").contains(query, true) }, key = { it.uri.toString() }) { file ->
             Row(Modifier.fillMaxWidth()) {
                 if (file.type?.startsWith("image/") == true) FileThumbnail(file.uri)
                 TextButton(modifier = Modifier.weight(1f), onClick = {
