@@ -3,9 +3,11 @@ package com.smartos.launcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -16,22 +18,25 @@ import org.junit.runner.RunWith
 class LauncherSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun awaitTerminalReady() { compose.waitUntil(timeoutMillis = 10000) { runCatching { !compose.onNodeWithText("RUN").fetchSemanticsNode().config.contains(SemanticsProperties.Disabled) }.getOrDefault(false) } }
     @Test fun terminalReportsRealBattery() {
+        awaitTerminalReady()
         compose.onNodeWithText("Enter command…").performTextInput("battery")
         compose.onNodeWithText("RUN").performClick()
-        compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Battery:", substring = true).isDisplayed() }
-        compose.onNodeWithText("Battery:", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Battery:", substring = true).performScrollTo().assertIsDisplayed()
     }
     @Test fun aliasPersistsThroughActivityRecreation() {
+        awaitTerminalReady()
         compose.onNodeWithText("Enter command…").performTextInput("alias btest=battery")
         compose.onNodeWithText("RUN").performClick()
         compose.onNodeWithText("Enter command…").performTextInput("btes")
         compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("TAB btest", substring = true).isDisplayed() }
         compose.onNodeWithText("btes").performTextClearance()
         compose.activityRule.scenario.recreate()
+        awaitTerminalReady()
         compose.onNodeWithText("Enter command…").performTextInput("btest")
         compose.onNodeWithText("RUN").performClick()
-        compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Battery:", substring = true).isDisplayed() }
+        compose.onNodeWithText("Battery:", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Enter command…").performTextInput("unalias btest")
         compose.onNodeWithText("RUN").performClick()
     }

@@ -9,7 +9,7 @@ The dashboard clock updates while visible; the calendar module shows the device 
 - Android debug and instrumentation APKs compile locally, as do JVM tests; Android lint has completed successfully.
 - On an API 35 Android emulator, the general test suite passed app-library navigation, activity recreation, battery output, workspace data and migration, local AI endpoint requests and credential transport restrictions, and local artwork import. The Termux-only test is skipped in this general run.
 - A separate API 35 emulator run installed the official Termux app and passed one authorized command-and-output integration test. This is not a test of every Termux version, Python, Git, Android version, or personal device configuration.
-- A foldable-profile emulator initially exposed a separating-hinge layout defect. A revised layout and fold/unfold state-preservation test are being checked; physical Pixel Fold behavior remains unverified.
+- A foldable-profile emulator initially exposed a separating-hinge layout defect. A revised layout passed a simulated fold/unfold navigation and state-preservation check at commit 7a22d331; physical Pixel Fold behavior remains unverified.
 
 ## Outstanding or incomplete
 

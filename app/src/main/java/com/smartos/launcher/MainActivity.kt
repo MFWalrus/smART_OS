@@ -141,9 +141,19 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     val activity = context as ComponentActivity
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
-    val prefs by context.store.data.collectAsState(initial = emptyPreferences())
+    val preferenceFlow = remember(context) { context.store.data.map<Preferences, Preferences?> { it } }
+    val loadedPrefs by preferenceFlow.collectAsState(initial = null)
+    val prefs = loadedPrefs ?: emptyPreferences()
     val Amber = when (val accent = prefs[accentKey]) { "orange" -> Orange; "champagne" -> Cream; else -> if (accent?.matches(Regex("#[0-9a-fA-F]{6}")) == true) Color(android.graphics.Color.parseColor(accent)) else Obsidian.amber }
-    var apps by remember { mutableStateOf(installedApps(context)) }
+    var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
+    var appsLoaded by remember { mutableStateOf(false) }
+    var appsLoadError by remember { mutableStateOf(false) }
+    suspend fun refreshApps() {
+        val result = withContext(Dispatchers.IO) { runCatching { installedApps(context) } }
+        result.onSuccess { apps = it; appsLoadError = false }.onFailure { appsLoadError = true }
+        appsLoaded = true
+    }
+    LaunchedEffect(context) { refreshApps() }
     val workspaceDao = remember { WorkspaceStore.get(context).spaces() }
     val workspaces by workspaceDao.observe().collectAsState(initial = emptyList())
     var page by rememberSaveable { mutableStateOf("Home") }
@@ -198,7 +208,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     val layoutInfo by remember(activity) { WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).map<WindowLayoutInfo, WindowLayoutInfo?> { it } }.collectAsState(initial = null)
     val folding = layoutInfo?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull()
     DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { apps = installedApps(context) } }
+        val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { scope.launch { refreshApps() } } }
         val filter = IntentFilter().apply { addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package") }
         context.registerReceiver(receiver, filter)
         onDispose { context.unregisterReceiver(receiver) }
@@ -216,6 +226,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     }
     fun run(raw: String) {
         val original = raw.trim(); if (original.isEmpty()) return
+        if (loadedPrefs == null) { lines = (lines + "Preferences are loading. Please retry.").takeLast(100); return }
         val cmd = TerminalCore.expand(original, aliases)
         // Avoid persisting Linux arguments, which can contain credentials.
         if (!cmd.startsWith("linux ", ignoreCase = true)) scope.launch {
@@ -248,7 +259,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             .register("projects") { page = "Spaces"; "Spaces opened." }
             .register("spaces") { page = "Spaces"; "Spaces opened." }
             .register("apps") { page = "Applications"; "Application library opened." }
-            .register("launch") { argument -> val match = apps.firstOrNull { it.label.equals(argument, true) } ?: apps.firstOrNull { it.label.contains(argument, true) && argument.isNotBlank() }; if (match == null) "Application not found: $argument" else if (launchTracked(match)) "Opened ${match.label}." else "Could not open ${match.label}." }
+            .register("launch") { argument -> val match = apps.firstOrNull { it.label.equals(argument, true) } ?: apps.firstOrNull { it.label.contains(argument, true) && argument.isNotBlank() }; if (!appsLoaded) "Application library is still loading." else if (appsLoadError) "Application library could not be loaded. Open Applications to retry." else if (match == null) "Application not found: $argument" else if (launchTracked(match)) "Opened ${match.label}." else "Could not open ${match.label}." }
             .register("search") { argument -> if (argument.isBlank()) "Usage: search words" else if (openIntent(context, Intent(Intent.ACTION_WEB_SEARCH).putExtra("query", argument))) "Search opened in your search app." else "No search app available." }
             .register("system") { "Android ${android.os.Build.VERSION.RELEASE} • ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\nBattery ${batteryLabel(context)} • ${storage()}" }
             .register("termux") { val intent = context.packageManager.getLaunchIntentForPackage("com.termux"); if (intent != null && openIntent(context, intent)) "Termux opened." else "Termux is not installed or is unavailable. Install Termux from its official distribution, then retry." }
@@ -299,6 +310,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             val separatingVertical = folding?.isSeparating == true && folding?.orientation == FoldingFeature.Orientation.VERTICAL && maxWidth >= 480.dp
             val separatingHorizontal = folding?.isSeparating == true && folding?.orientation == FoldingFeature.Orientation.HORIZONTAL
             val density = LocalDensity.current
+            val keyboardVisible = WindowInsets.ime.getBottom(density) > 0
             val hingeTop = if (separatingHorizontal) with(density) { (folding!!.bounds.top - WindowInsets.safeDrawing.getTop(density)).toDp().coerceIn(0.dp, maxHeight) } else 0.dp
             val hingeBottom = if (separatingHorizontal) with(density) { (folding!!.bounds.bottom - WindowInsets.safeDrawing.getTop(density)).toDp().coerceIn(0.dp, maxHeight) } else 0.dp
             val useTopPane = separatingHorizontal && hingeTop >= maxHeight - hingeBottom
@@ -355,6 +367,8 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 val recent = parseHistory(prefs[recentKey]).mapNotNull { id -> apps.firstOrNull { it.packageName + "/" + it.className == id } }
                                 if (query.isBlank() && letter.isBlank() && recent.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) { Text("RECENT", color = Amber, modifier = Modifier.padding(top = 14.dp)); recent.take(6).forEach { app -> TextButton(onClick = { launchTracked(app) }) { Text(app.label, maxLines = 1) } } }
                                 OutlinedTextField(categoryFilter, { categoryFilter = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filter category (optional)") })
+                                if (!appsLoaded) Text("Loading applications…", color = Cream, modifier = Modifier.padding(8.dp))
+                                if (appsLoadError) TextButton(onClick = { appsLoaded = false; scope.launch { refreshApps() } }) { Text("Could not load applications. RETRY") }
                                 val filteredApps = apps.filter { app -> app.label.contains(query, true) && (letter.isBlank() || app.label.startsWith(letter, true)) && (!onlyFavorites || app.packageName + "/" + app.className in favorites) && (categoryFilter.isBlank() || (prefs[stringPreferencesKey("category_${app.packageName}")] ?: "").contains(categoryFilter, true)) }
                                 if (gridView) LazyVerticalGrid(columns = GridCells.Adaptive(90.dp), modifier = Modifier.weight(1f)) { items(filteredApps, key = { it.packageName + it.className }) { app ->
                                     Column(Modifier.padding(4.dp).clickable { if (dockEdit >= 0) { val slot = dockEdit; val slotWide = dockEditWide; scope.launch { context.store.edit { it[dockKeys(slotWide)[slot]] = app.packageName + "/" + app.className } }; dockEdit = -1; page = "Home" } else launchTracked(app) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -387,9 +401,9 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                             "System" -> PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber); Text("Battery  ${batteryLabel(context)}\nMemory  ${memory(context)}\nStorage  ${storage()}\nAndroid  ${android.os.Build.VERSION.RELEASE}", lineHeight = 26.sp) }
                             else -> {
                                 if (page == "Home") {
-                                    if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = ""; keyboard?.hide() }), trailingIcon = { TextButton(onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
-                                    Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
-                                    if (!wide && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
+                                    if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
+                                    if (wide || !keyboardVisible) Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
+                                    if (!wide && !keyboardVisible && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide && !separatingVertical) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, color = Cream, fontSize = 11.sp, lineHeight = 22.sp) }
                                         PanelBox(Modifier.weight(1f)) { Clock(); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
@@ -431,13 +445,13 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                     TextButton(onClick = { if (history.isNotEmpty()) { historyPosition = if (historyPosition < 0) history.lastIndex else (historyPosition - 1).coerceAtLeast(0); input = history[historyPosition] } }) { Text("↑ HISTORY", fontSize = 10.sp) }
                                     if (suggestions.isNotEmpty()) TextButton(onClick = { input = suggestions.first() + " " }) { Text("TAB ${suggestions.first()}", maxLines = 1, fontSize = 10.sp) }
                                 }
-                                if (!wide || page != "Home") OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = ""; keyboard?.hide() }), trailingIcon = { TextButton(onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
-                                if (!wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { defaultFunctions.forEachIndexed { i, command -> val configured = prefs[functionKeys[i]] ?: command; TextButton(onClick = { run(configured) }, contentPadding = PaddingValues(2.dp)) { Text("F${i+1} ${configured.take(8).uppercase()}", fontSize = 9.sp) } } }
+                                if (!wide || page != "Home") OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
+                                if (!wide && !keyboardVisible) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { defaultFunctions.forEachIndexed { i, command -> val configured = prefs[functionKeys[i]] ?: command; TextButton(onClick = { run(configured) }, contentPadding = PaddingValues(2.dp)) { Text("F${i+1} ${configured.take(8).uppercase()}", fontSize = 9.sp) } } }
                             }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("PHONE", "COMMS", "APPS", "CAMERA").forEachIndexed { index, label ->
                         if (index == 2 && separatingVertical) Spacer(Modifier.width(hingeGap))
                         val value = prefs[dockKeys(wide)[index]]
