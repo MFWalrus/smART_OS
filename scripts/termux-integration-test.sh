@@ -4,10 +4,17 @@ curl -fL --retry 3 'https://github.com/termux/termux-app/releases/download/v0.11
 adb install -r "$RUNNER_TEMP/termux.apk"
 adb shell am start -n com.termux/.app.TermuxActivity
 for attempt in $(seq 1 90); do
-  if adb shell run-as com.termux test -x files/usr/bin/pwd; then break; fi
+  if adb shell run-as com.termux test -x /data/data/com.termux/files/usr/bin/bash; then break; fi
   sleep 2
 done
-adb shell run-as com.termux test -x files/usr/bin/pwd
+if ! adb shell run-as com.termux test -x /data/data/com.termux/files/usr/bin/bash; then
+  mkdir -p termux-evidence
+  adb logcat -d > termux-evidence/logcat.txt
+  adb shell dumpsys activity activities > termux-evidence/activities.txt
+  adb shell screencap -p /sdcard/termux-setup.png || true
+  adb pull /sdcard/termux-setup.png termux-evidence/setup.png || true
+  exit 1
+fi
 adb shell "run-as com.termux sh -c 'mkdir -p files/home/.termux && echo allow-external-apps=true > files/home/.termux/termux.properties'"
 adb shell am force-stop com.termux
 adb shell am start -n com.termux/.app.TermuxActivity

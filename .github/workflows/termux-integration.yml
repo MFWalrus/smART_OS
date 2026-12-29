@@ -37,5 +37,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: termux-integration-log
-          path: termux-instrumentation.log
+          path: |
+            termux-instrumentation.log
+            termux-evidence/
           if-no-files-found: ignore

@@ -21,7 +21,7 @@ class TermuxIntegrationTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assumeTrue(context.packageManager.getLaunchIntentForPackage("com.termux") != null)
         val output = async(start = CoroutineStart.UNDISPATCHED) { withTimeout(60000) { TermuxResults.events.first() } }
-        val status = TermuxBridge.run(context, listOf("pwd"), "~")
+        val status = TermuxBridge.run(context, listOf("bash", "-c", "pwd"), "~")
         assertTrue(status, status.startsWith("Request sent to Termux"))
         val result = output.await()
         assertTrue(result, result.contains("com.termux/files/home"))
