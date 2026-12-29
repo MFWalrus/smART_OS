@@ -282,14 +282,42 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
         iconEditing = null
     }
     val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
-            scope.launch { context.store.edit { it[if (page == "__wide_pick") wideBanner else mobileBanner] = uri.toString() }; if (page == "__wide_pick") page = "Home" }
-        } else if (page == "__wide_pick") page = "Home"
+        val wideSelection = page == "__wide_pick"
+        if (wideSelection) page = "Home"
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val directory = java.io.File(context.filesDir, "canvas").apply { mkdirs() }
+                    val temporary = java.io.File.createTempFile("import-", ".tmp", directory)
+                    try {
+                        val source = context.contentResolver.openInputStream(uri) ?: error("Cannot read image")
+                        source.use { input -> temporary.outputStream().use { output ->
+                            val buffer = ByteArray(65536)
+                            var total = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= 25L * 1024 * 1024) { "Image exceeds the 25 MB limit" }
+                                output.write(buffer, 0, count)
+                            }
+                        } }
+                        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        android.graphics.BitmapFactory.decodeFile(temporary.absolutePath, options)
+                        require(options.outWidth > 0 && options.outHeight > 0) { "The selected file is not a readable image" }
+                        val saved = java.io.File(directory, java.util.UUID.randomUUID().toString() + ".img")
+                        check(temporary.renameTo(saved)) { "Could not save the image" }
+                        Uri.fromFile(saved).toString()
+                    } finally { temporary.delete() }
+                }
+            }
+            result.onSuccess { saved -> context.store.edit { it[if (wideSelection) wideBanner else mobileBanner] = saved } }
+                .onFailure { error -> android.widget.Toast.makeText(context, "Artwork import failed: ${error.message ?: "unknown error"}", android.widget.Toast.LENGTH_LONG).show() }
+        }
     }
     val baseDensity = LocalDensity.current
     val scaledDensity = androidx.compose.ui.unit.Density(baseDensity.density * (prefs[densityScaleKey] ?: 1f), baseDensity.fontScale * (prefs[fontScaleKey] ?: 1f))
-    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+    CompositionLocalProvider(LocalDensity provides scaledDensity, LocalContentColor provides Cream) {
     MaterialTheme(colorScheme = darkColorScheme(primary = Amber, background = Background, surface = Panel, onSurface = Cream, onBackground = Cream)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
             val narrowWindow = maxWidth < 600.dp

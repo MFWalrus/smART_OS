@@ -67,24 +67,7 @@ import java.net.URL
             busy = true
             scope.launch {
                 result = withContext(Dispatchers.IO) { runCatching {
-                    val parsed = URL(endpoint)
-                    require(parsed.protocol == "https" || parsed.protocol == "http") { "URL must use HTTP or HTTPS" }
-                    require(parsed.userInfo == null) { "Credentials in URLs are not supported" }
-                    require(parsed.protocol != "http" || key.isBlank()) { "API keys require HTTPS" }
-                    val connection = URL(endpoint + if (useOllama) "/api/chat" else "/chat/completions").openConnection() as HttpURLConnection
-                    try {
-                        connection.connectTimeout = 15000; connection.readTimeout = 120000; connection.requestMethod = "POST"; connection.doOutput = true
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        if (key.isNotBlank()) connection.setRequestProperty("Authorization", "Bearer $key")
-                        val payload = JSONObject().put("model", requestModel).put("stream", false).put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", message)))
-                        connection.outputStream.use { it.write(payload.toString().toByteArray()) }
-                        val status = connection.responseCode
-                        val response = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-                        if (status !in 200..299) "HTTP $status: ${response.take(500)}" else {
-                            val json = JSONObject(response)
-                            if (useOllama) json.getJSONObject("message").getString("content") else json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-                        }
-                    } finally { connection.disconnect() }
+                    AiClient.chat(endpoint, requestModel, message, key, useOllama)
                 }.getOrElse { "Request failed: ${it.message}" } }
                 busy = false
             }
