@@ -38,6 +38,7 @@ jobs:
             test_status=$?
             set -e
             mkdir -p screenshots
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.smartos.launcher
             adb shell am start -n com.smartos.launcher/.MainActivity
             sleep 5
