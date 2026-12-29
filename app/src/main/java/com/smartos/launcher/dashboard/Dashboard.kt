@@ -1,0 +1,58 @@
+package com.smartos.launcher.dashboard
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import org.json.JSONArray
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+/** A locally configurable dashboard using real, available platform data. */
+@Composable fun Dashboard(battery: String, memory: String, storage: String, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
+    val all = listOf("Clock", "Calendar", "Battery", "Memory", "Storage", "Weather", "Recent files", "Applications", "Projects", "Files", "Terminal", "AI", "Notes")
+    var order by remember { mutableStateOf((prefs.getString("order", null)?.split('|') ?: all).filter { it in all }.distinct() + all.filter { it !in (prefs.getString("order", null)?.split('|') ?: all) }) }
+    var enabled by remember { mutableStateOf(prefs.getStringSet("enabled", all.toSet())?.toSet() ?: all.toSet()) }
+    var compact by remember { mutableStateOf(prefs.getStringSet("compact", emptySet())?.toSet() ?: emptySet()) }
+    var edit by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf(prefs.getString("note", "") ?: "") }
+    Column(Modifier.fillMaxSize().padding(8.dp)) {
+        Row { Text("WORKSTATION MODULES", modifier = Modifier.weight(1f)); TextButton(onClick = { edit = !edit }) { Text(if (edit) "DONE" else "CONFIGURE") } }
+        if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
+        LazyColumn { items(order, key = { it }) { module ->
+            if (edit) Row {
+                Checkbox(module in enabled, onCheckedChange = { checked -> enabled = if (checked) enabled + module else enabled - module; prefs.edit().putStringSet("enabled", enabled).apply() })
+                Text(module, modifier = Modifier.weight(1f))
+                TextButton(onClick = { compact = if (module in compact) compact - module else compact + module; prefs.edit().putStringSet("compact", compact).apply() }, contentPadding = PaddingValues(2.dp)) { Text(if (module in compact) "SMALL" else "LARGE") }
+                TextButton(onClick = { val index = order.indexOf(module); if (index > 0) { val list = order.toMutableList(); java.util.Collections.swap(list, index, index - 1); order = list; prefs.edit().putString("order", order.joinToString("|")).apply() } }) { Text("↑") }
+                TextButton(onClick = { val index = order.indexOf(module); if (index < order.lastIndex) { val list = order.toMutableList(); java.util.Collections.swap(list, index, index + 1); order = list; prefs.edit().putString("order", order.joinToString("|")).apply() } }) { Text("↓") }
+            } else if (module in enabled) Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Column(Modifier.padding(if (module in compact) 6.dp else 12.dp)) {
+                    Text(module.uppercase(), color = MaterialTheme.colorScheme.primary)
+                    when (module) {
+                        "Clock" -> Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date()))
+                        "Battery" -> Text(battery)
+                        "Memory" -> Text(memory)
+                        "Storage" -> Text(storage)
+                        "Applications", "Projects", "Files", "Terminal", "AI", "Weather", "Calendar" -> TextButton(onClick = { open(module) }) { Text("OPEN $module") }
+                        "Recent files" -> {
+                            val recent = remember { runCatching { JSONArray(context.getSharedPreferences("files", Context.MODE_PRIVATE).getString("recent_files", "[]")) }.getOrDefault(JSONArray()) }
+                            if (recent.length() == 0) Text("No recent files")
+                            else for (i in 0 until recent.length()) { val entry = recent.optJSONObject(i) ?: continue; TextButton(onClick = { runCatching { val uri = Uri.parse(entry.optString("uri")); context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, context.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.onFailure { feedback = "Unable to open recent file." } }) { Text(entry.optString("name", "File")) } }
+                        }
+                        "Notes" -> { OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Quick note") }); TextButton(onClick = { prefs.edit().putString("note", note).apply() }) { Text("SAVE NOTE") } }
+                    }
+                }
+            }
+        } }
+    }
+}
