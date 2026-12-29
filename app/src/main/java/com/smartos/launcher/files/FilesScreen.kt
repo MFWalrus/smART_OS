@@ -101,7 +101,7 @@ import androidx.documentfile.provider.DocumentFile
                         val parent = DocumentsContract.buildDocumentUriUsingTree(root, docId)
                         SafeCopy.copy(context, Uri.parse(sourceUri), parent, shouldMove)
                     } }
-                    feedback = result.getOrElse { "Copy failed: ${it.message}" }; clipboard = null; revision++
+                    feedback = result.getOrElse { "Copy or move failed. Check the destination for a partial item: ${it.message}" }; clipboard = null; revision++
                 }
             }) { Text(if (moveSource) "MOVE HERE" else "PASTE") }
         }

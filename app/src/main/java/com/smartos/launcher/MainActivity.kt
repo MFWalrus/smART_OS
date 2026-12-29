@@ -131,6 +131,9 @@ private fun launch(context: Context, app: AppEntry): Boolean = try {
     context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(app.packageName, app.className).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
 } catch (_: Exception) { false }
 private fun openIntent(context: Context, intent: Intent): Boolean = try { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: Exception) { false }
+private fun openOrNotify(context: Context, intent: Intent, unavailable: String) {
+    if (!openIntent(context, intent)) android.widget.Toast.makeText(context, unavailable, android.widget.Toast.LENGTH_SHORT).show()
+}
 private fun battery(context: Context): Int = (context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 } ?: -1
 private fun batteryLabel(context: Context): String = battery(context).takeIf { it >= 0 }?.let { "$it%" } ?: "Unavailable"
 private fun memory(context: Context): String { val info = ActivityManager.MemoryInfo(); (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info); return "${(info.totalMem-info.availMem)/1048576} / ${info.totalMem/1048576} MB used" }
@@ -216,6 +219,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
     fun launchTracked(app: AppEntry): Boolean {
         val ok = launch(context, app)
         if (ok) scope.launch { context.store.edit { p -> val old = parseHistory(p[recentKey]); p[recentKey] = JSONArray((listOf(app.packageName + "/" + app.className) + old).distinct().take(20)).toString() } }
+        else android.widget.Toast.makeText(context, "Could not open ${app.label}.", android.widget.Toast.LENGTH_SHORT).show()
         return ok
     }
     fun fileDirectory(): DocumentFile? {
@@ -386,15 +390,15 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                                 DropdownMenuItem(text = { Text(if (app.packageName + "/" + app.className in favorites) "Remove favorite" else "Add favorite") }, onClick = { menuOpen = false; val id = app.packageName + "/" + app.className; scope.launch { context.store.edit { p -> val set = p[favoritesKey] ?: emptySet(); p[favoritesKey] = if (id in set) set - id else set + id } } })
                                                 DropdownMenuItem(text = { Text("Change icon") }, onClick = { menuOpen = false; iconEditing = app; iconPicker.launch(arrayOf("image/*")) })
                                                 DropdownMenuItem(text = { Text("Edit category / restore icon") }, onClick = { menuOpen = false; categoryEditing = app; categoryName = prefs[stringPreferencesKey("category_${app.packageName}")] ?: "" })
-                                                DropdownMenuItem(text = { Text("App info") }, onClick = { menuOpen = false; openIntent(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}"))) })
-                                                DropdownMenuItem(text = { Text("Uninstall") }, onClick = { menuOpen = false; openIntent(context, Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))) })
+                                                DropdownMenuItem(text = { Text("App info") }, onClick = { menuOpen = false; openOrNotify(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")), "App information is unavailable.") })
+                                                DropdownMenuItem(text = { Text("Uninstall") }, onClick = { menuOpen = false; openOrNotify(context, Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")), "Uninstall is unavailable for this app.") })
                                             }
                                         }
                                     }
                                 } }
                             }
                             "Weather" -> WeatherScreen()
-                            "Dashboard" -> Dashboard(if (power >= 0) "$power%" else "Unavailable", memory(context), storage()) { module -> if (module == "Calendar") openIntent(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)) else page = when (module) { "Projects" -> "Spaces"; "AI" -> "AI Assistant"; else -> module } }
+                            "Dashboard" -> Dashboard(if (power >= 0) "$power%" else "Unavailable", memory(context), storage()) { module -> if (module == "Calendar") openOrNotify(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), "No calendar app is available.") else page = when (module) { "Projects" -> "Spaces"; "AI" -> "AI Assistant"; else -> module } }
                             "AI Assistant" -> AiScreen(apps = apps, openApp = { launchTracked(it) })
                             "Spaces" -> SpacesScreen(openCommand = { run(it) }, openFolder = { folderRequest = it; page = "Files" }, openName = projectName, onNameHandled = { projectName = "" })
                             "Files" -> FilesScreen(openFolder = folderRequest, onFolderHandled = { folderRequest = "" })
@@ -459,10 +463,10 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                         OutlinedButton(onClick = {
                             if (value != null) { if (selectedDockApp != null) launchTracked(selectedDockApp) else { dockEdit = index; dockEditWide = wide; page = "Applications" } }
                             else when (index) {
-                                0 -> openIntent(context, Intent(Intent.ACTION_DIAL))
-                                1 -> openIntent(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
+                                0 -> openOrNotify(context, Intent(Intent.ACTION_DIAL), "No phone app is available.")
+                                1 -> openOrNotify(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "No messaging app is available.")
                                 2 -> { page = "Applications"; dockEdit = -1 }
-                                3 -> openIntent(context, Intent("android.media.action.STILL_IMAGE_CAMERA"))
+                                3 -> openOrNotify(context, Intent("android.media.action.STILL_IMAGE_CAMERA"), "No camera app is available.")
                             }
                         }, shape = RoundedCornerShape(5.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { if (selectedDockApp != null) AppIcon(selectedDockApp, prefs[stringPreferencesKey("icon_${selectedDockApp.packageName}")], 20.dp) else Icon(listOf(Icons.Default.Phone, Icons.Default.Chat, Icons.Default.Apps, Icons.Default.CameraAlt)[index], contentDescription = null, modifier = Modifier.size(20.dp)); Text(selectedDockApp?.label ?: label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                     }
@@ -524,13 +528,13 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 Text("${if (workstationActive) "Workstation" else "Mobile"} dock: choose an app for each position", color = Amber)
                 listOf("PHONE", "COMMS", "APPS", "CAMERA").forEachIndexed { i, label -> TextButton(onClick = { dockEdit = i; dockEditWide = workstationActive; query = ""; page = "Applications"; showSettings = false }) { Text("Set $label") } }
                 TextButton(onClick = { scope.launch { context.store.edit { p -> dockKeys(workstationActive).forEach { p.remove(it) } } } }) { Text("Restore default dock") }
-                TextButton(onClick = { openIntent(context, Intent(Settings.ACTION_HOME_SETTINGS)) }) { Text("Change default home app") }
+                TextButton(onClick = { openOrNotify(context, Intent(Settings.ACTION_HOME_SETTINGS), "Home app settings are unavailable.") }) { Text("Change default home app") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[termuxEnabledKey] ?: false, onCheckedChange = { enabled -> scope.launch { context.store.edit { it[termuxEnabledKey] = enabled } } }); Text("Enable Termux command requests") }
                 var directoryText by remember { mutableStateOf(prefs[termuxDirectoryKey] ?: "~") }
                 OutlinedTextField(directoryText, { directoryText = it }, label = { Text("Termux working directory (~/…)") }, isError = !TerminalCore.validWorkingDirectory(directoryText), singleLine = true)
                 TextButton(enabled = TerminalCore.validWorkingDirectory(directoryText), onClick = { val saved = directoryText; scope.launch { context.store.edit { it[termuxDirectoryKey] = saved } } }) { Text("SAVE WORKING DIRECTORY") }
                 Text("Termux requests require permission in Android settings and allow-external-apps in Termux. Each request asks for confirmation. Results return after the command finishes when supported.", fontSize = 12.sp)
-                TextButton(onClick = { openIntent(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }) { Text("Open Android app permissions") }
+                TextButton(onClick = { openOrNotify(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")), "App permissions are unavailable.") }) { Text("Open Android app permissions") }
                 Text("Configure weather and AI connections in their panels. Internet access is optional.", fontSize = 12.sp)
             }
         }, confirmButton = { TextButton(onClick = { showSettings = false }) { Text("CLOSE") } })
