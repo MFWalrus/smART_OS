@@ -8,7 +8,7 @@ for attempt in $(seq 1 90); do
   sleep 2
 done
 adb shell run-as com.termux test -x files/usr/bin/pwd
-adb shell run-as com.termux sh -c 'mkdir -p files/home/.termux; echo allow-external-apps=true > files/home/.termux/termux.properties'
+adb shell "run-as com.termux sh -c 'mkdir -p files/home/.termux && echo allow-external-apps=true > files/home/.termux/termux.properties'"
 adb shell am force-stop com.termux
 adb shell am start -n com.termux/.app.TermuxActivity
 chmod +x gradlew

@@ -429,7 +429,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 val animateCursor = prefs[cursorKey] ?: true
                                 LaunchedEffect(animateCursor) { if (animateCursor) while (true) { cursorVisible = !cursorVisible; delay(600) } else cursorVisible = true }
                                 val scroll = rememberScrollState()
-                                LaunchedEffect(lines.size) { scroll.animateScrollTo(scroll.maxValue) }
+                                LaunchedEffect(lines.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
                                 Box(Modifier.weight(1f).fillMaxWidth().border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel)) {
                                     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(10.dp)) {
                                         lines.forEach { Text(it, color = Amber, fontFamily = if (prefs[terminalFontKey] != false) FontFamily.Monospace else FontFamily.Default, fontSize = 12.sp, lineHeight = 18.sp, style = androidx.compose.ui.text.TextStyle(shadow = if (prefs[glowKey] == true) androidx.compose.ui.graphics.Shadow(color = Amber, blurRadius = 5f) else null)) }

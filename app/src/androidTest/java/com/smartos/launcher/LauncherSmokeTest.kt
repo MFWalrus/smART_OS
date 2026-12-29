@@ -2,6 +2,7 @@ package com.smartos.launcher
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -17,6 +18,7 @@ class LauncherSmokeTest {
     @Test fun terminalReportsRealBattery() {
         compose.onNodeWithText("Enter command…").performTextInput("battery")
         compose.onNodeWithText("RUN").performClick()
+        compose.waitUntil(timeoutMillis = 5000) { compose.onNodeWithText("Battery:", substring = true).isDisplayed() }
         compose.onNodeWithText("Battery:", substring = true).assertIsDisplayed()
     }
     @Test fun applicationLibrarySurvivesActivityRecreation() {
