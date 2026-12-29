@@ -305,7 +305,8 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             val topPaneInset = if (separatingHorizontal && !useTopPane) hingeBottom else 0.dp
             val bottomPaneInset = if (useTopPane) maxHeight - hingeTop else 0.dp
             val hingeGap = if (separatingVertical) with(density) { (folding!!.bounds.width().toDp() + 8.dp).coerceAtLeast(8.dp) } else 0.dp
-            val sidebarWidth = if (separatingVertical) with(density) { (folding!!.bounds.left.toDp() - 16.dp).coerceIn(110.dp, maxWidth - 220.dp) } else if (narrowWindow) 110.dp else 140.dp
+            val sidebarWidth = if (narrowWindow) 110.dp else 140.dp
+            val leftPaneWidth = if (separatingVertical) with(density) { (folding!!.bounds.left.toDp() - 24.dp).coerceIn(sidebarWidth, maxWidth - 220.dp) } else sidebarWidth
             val wide = when (prefs[displayModeKey]) { "mobile" -> false; "workstation" -> true; else -> maxWidth >= 600.dp || separatingVertical }
             SideEffect { workstationActive = wide }
             Column(Modifier.fillMaxSize().padding(top = topPaneInset, bottom = bottomPaneInset).padding(if (wide) 12.dp else 10.dp)) {
@@ -321,13 +322,20 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 }
                 HorizontalDivider(color = Line)
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    if (wide) Column(Modifier.width(sidebarWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 10.dp, top = 8.dp)) {
+                    if (wide) Row(Modifier.width(leftPaneWidth).fillMaxHeight()) {
+                    Column(Modifier.width(sidebarWidth).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 10.dp, top = 8.dp)) {
                         listOf("Home", "Dashboard", "Spaces", "Projects", "AI Assistant", "Applications", "Files", "Terminal", "Media", "Weather", "System").forEach { item ->
                             TextButton(onClick = { when (item) { "Projects" -> page = "Spaces"; "Media" -> if (!openIntent(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY))) android.widget.Toast.makeText(context, "No gallery app is available.", android.widget.Toast.LENGTH_SHORT).show(); else -> page = item } }, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.textButtonColors(containerColor = if (page == item) Orange.copy(alpha = .3f) else Color.Transparent)) {
                                 val glyph = when (item) { "Home" -> "⌂"; "Dashboard" -> "▦"; "Spaces" -> "▱"; "Projects" -> "▱"; "Media" -> "▹"; "AI Assistant" -> "◇"; "Applications" -> "▤"; "Files" -> "▣"; "Terminal" -> ">_"; "Weather" -> "☼"; else -> "⚙" }
                                 Text("$glyph  ${item.uppercase()}", color = if (page == item) Amber else Cream, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
                             }
                         }
+                    }
+                    if (separatingVertical && leftPaneWidth > sidebarWidth + 130.dp) Column(Modifier.weight(1f).padding(end = 8.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PanelBox(Modifier.fillMaxWidth()) { Clock(compact = true); Text("FOLD DETECTED", color = Cream, fontSize = 10.sp) }
+                        PanelBox(Modifier.fillMaxWidth()) { Text("SYSTEM STATUS", color = Amber, fontSize = 11.sp); Text("BATTERY  ${batteryLabel(context)}", color = Cream, fontFamily = FontFamily.Monospace, fontSize = 10.sp); TextButton(onClick = { page = "System" }) { Text("DETAILS", fontSize = 10.sp) } }
+                        PanelBox(Modifier.fillMaxWidth()) { Text("PROJECT SPACES", color = Amber, fontSize = 11.sp); TextButton(onClick = { page = "Spaces" }) { Text("OPEN SPACES", fontSize = 10.sp) } }
+                    }
                     }
                     if (wide && separatingVertical) Spacer(Modifier.width(hingeGap))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -382,7 +390,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                     if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = ""; keyboard?.hide() }), trailingIcon = { TextButton(onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
                                     Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
                                     if (!wide && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
-                                    if (wide) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (wide && !separatingVertical) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, color = Cream, fontSize = 11.sp, lineHeight = 22.sp) }
                                         PanelBox(Modifier.weight(1f)) { Clock(); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
                                         if (!separatingVertical && !narrowWindow) PanelBox(Modifier.weight(1f)) {
@@ -391,7 +399,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                             else workspaces.take(3).forEach { space -> Text(space.name, Modifier.fillMaxWidth().clickable { projectName = space.name; page = "Spaces" }.padding(vertical = 4.dp), fontSize = 11.sp, maxLines = 1) }
                                         }
                                     }
-                                    if (wide) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (wide && !separatingVertical) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) {
                                             Text("APPLICATIONS", color = Amber, fontSize = 11.sp)
                                             val favoriteIds = prefs[favoritesKey] ?: emptySet()
@@ -517,11 +525,11 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
 }
 
 @Composable private fun PanelBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) { CompositionLocalProvider(LocalContentColor provides Cream) { Column(modifier.border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel).padding(10.dp), content = content) } }
-@Composable private fun Clock() {
+@Composable private fun Clock(compact: Boolean = false) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     Column(Modifier.fillMaxWidth().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(now)), color = Amber, fontSize = 28.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        Text(SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(now)), color = MaterialTheme.colorScheme.primary, fontSize = if (compact) 16.sp else 28.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         Text(SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now)).uppercase(), color = Cream, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
     }
 }

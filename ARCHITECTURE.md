@@ -8,6 +8,6 @@
 - `dashboard`: locally configurable modules, notes and manually requested weather.
 - `assistant`: optional AI application shortcut and OpenAI-compatible/Ollama-compatible HTTP client, with encrypted credential storage.
 
-WindowManager fold features and available window width select the layout. Vertical separating folds receive a spacer; for a horizontal separating fold the shell uses the larger pane. Full independent layout editing and hinge validation remain outstanding. DataStore stores settings; Room stores structured spaces. Content-provider URIs may be revoked by their provider and are not local copies of source files. No unrestricted storage permission is requested.
+WindowManager fold features and available window width select the layout. Vertical separating folds receive a spacer; for a horizontal separating fold the shell uses the larger pane. Full independent layout editing and hinge validation remain outstanding. DataStore stores settings; Room stores structured spaces. New canvas imports are copied into app-private storage; workspace links and older provider URIs can still be revoked by their providers. No unrestricted storage permission is requested.
 
 A broader module split, ViewModel-backed orchestration, provider integration tests, robust hinge-pane geometry, and full accessibility and performance validation are still needed before treating this as a release.

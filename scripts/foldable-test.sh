@@ -13,7 +13,7 @@ adb shell uiautomator dump /sdcard/folded.xml
 adb pull /sdcard/folded.xml foldable-evidence/folded.xml
 adb shell screencap -p /sdcard/folded.png
 adb pull /sdcard/folded.png foldable-evidence/folded.png
-grep -q 'F1 HOME' foldable-evidence/folded.xml
+grep -Eq 'F1 HOME|FOLD DETECTED' foldable-evidence/folded.xml
 coordinates=$(python3 - <<'PY'
 import re, xml.etree.ElementTree as ET
 root = ET.parse('foldable-evidence/folded.xml').getroot()
