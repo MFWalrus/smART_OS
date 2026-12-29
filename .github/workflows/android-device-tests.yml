@@ -33,7 +33,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
           script: |
             chmod +x gradlew
+            set +e
             ./gradlew --no-daemon connectedDebugAndroidTest
+            test_status=$?
+            set -e
             mkdir -p screenshots
             adb shell am force-stop com.smartos.launcher
             adb shell am start -n com.smartos.launcher/.MainActivity
@@ -49,6 +52,7 @@ jobs:
             adb pull /sdcard/smart-wide.png screenshots/wide.png
             adb shell wm size reset
             adb shell wm density reset
+            exit "$test_status"
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

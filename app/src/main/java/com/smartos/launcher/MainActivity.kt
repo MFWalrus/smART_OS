@@ -137,6 +137,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
 @Composable fun SmartApp(homeSignal: Int) {
     val context = LocalContext.current
     val activity = context as ComponentActivity
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val prefs by context.store.data.collectAsState(initial = emptyPreferences())
     val Amber = when (val accent = prefs[accentKey]) { "orange" -> Orange; "champagne" -> Cream; else -> if (accent?.matches(Regex("#[0-9a-fA-F]{6}")) == true) Color(android.graphics.Color.parseColor(accent)) else Obsidian.amber }
@@ -397,7 +398,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                     TextButton(onClick = { if (history.isNotEmpty()) { historyPosition = if (historyPosition < 0) history.lastIndex else (historyPosition - 1).coerceAtLeast(0); input = history[historyPosition] } }) { Text("↑ HISTORY", fontSize = 10.sp) }
                                     if (suggestions.isNotEmpty()) TextButton(onClick = { input = suggestions.first() + " " }) { Text("TAB ${suggestions.first()}", maxLines = 1, fontSize = 10.sp) }
                                 }
-                                OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = "" }), trailingIcon = { TextButton(onClick = { run(input); input = "" }) { Text("RUN") } })
+                                OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Enter command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { run(input); input = ""; keyboard?.hide() }), trailingIcon = { TextButton(onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
                                 if (!wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { defaultFunctions.forEachIndexed { i, command -> val configured = prefs[functionKeys[i]] ?: command; TextButton(onClick = { run(configured) }, contentPadding = PaddingValues(2.dp)) { Text("F${i+1} ${configured.take(8).uppercase()}", fontSize = 9.sp) } } }
                             }
                         }
