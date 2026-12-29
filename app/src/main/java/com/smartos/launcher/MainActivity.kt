@@ -310,7 +310,13 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             SideEffect { workstationActive = wide }
             Column(Modifier.fillMaxSize().padding(top = topPaneInset, bottom = bottomPaneInset).padding(if (wide) 12.dp else 10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("▰▰ smART_OS", modifier = Modifier.weight(1f), color = Cream, fontSize = if (wide) 23.sp else 17.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
+                    val branding = androidx.compose.ui.text.buildAnnotatedString {
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Orange)); append("/// "); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Cream)); append("sm"); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Orange)); append("ART"); pop()
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = Cream)); append("_OS"); pop()
+                    }
+                    Text(branding, modifier = Modifier.weight(1f), fontSize = if (wide) 23.sp else 17.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, maxLines = 1)
                     Row(verticalAlignment = Alignment.CenterVertically) { Text("$network  ${if (power >= 0) "$power%" else "—"}", color = Amber, fontFamily = FontFamily.Monospace, fontSize = if (wide) 13.sp else 10.sp, maxLines = 1); TextButton(onClick = { showSettings = true }) { Text("⚙", color = Amber) } }
                 }
                 HorizontalDivider(color = Line)

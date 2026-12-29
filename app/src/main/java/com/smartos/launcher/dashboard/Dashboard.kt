@@ -3,6 +3,9 @@ package com.smartos.launcher.dashboard
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.smartos.launcher.Obsidian
 import org.json.JSONArray
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +38,7 @@ import androidx.compose.ui.unit.dp
                 TextButton(onClick = { compact = if (module in compact) compact - module else compact + module; prefs.edit().putStringSet("compact", compact).apply() }, contentPadding = PaddingValues(2.dp)) { Text(if (module in compact) "SMALL" else "LARGE") }
                 TextButton(onClick = { val index = order.indexOf(module); if (index > 0) { val list = order.toMutableList(); java.util.Collections.swap(list, index, index - 1); order = list; prefs.edit().putString("order", order.joinToString("|")).apply() } }) { Text("↑") }
                 TextButton(onClick = { val index = order.indexOf(module); if (index < order.lastIndex) { val list = order.toMutableList(); java.util.Collections.swap(list, index, index + 1); order = list; prefs.edit().putString("order", order.joinToString("|")).apply() } }) { Text("↓") }
-            } else if (module in enabled) Card(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            } else if (module in enabled) Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(4.dp), border = BorderStroke(1.dp, Obsidian.border), colors = CardDefaults.cardColors(containerColor = Obsidian.panel, contentColor = Obsidian.champagne)) {
                 Column(Modifier.padding(if (module in compact) 6.dp else 12.dp)) {
                     Text(module.uppercase(), color = MaterialTheme.colorScheme.primary)
                     when (module) {
