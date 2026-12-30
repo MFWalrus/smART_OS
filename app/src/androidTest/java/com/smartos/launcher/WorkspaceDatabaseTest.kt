@@ -49,6 +49,17 @@ class WorkspaceDatabaseTest {
             assertEquals(listOf("Other"), dao.links(secondId).first().map { it.label })
         } finally { database.close() }
     }
+    @Test fun workspaceOrderCanBeSwapped() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), WorkspaceStore::class.java).build()
+        try {
+            val dao = database.spaces()
+            dao.insert(Space(name = "First", position = 0))
+            dao.insert(Space(name = "Second", position = 0))
+            val before = dao.observe().first()
+            dao.swapSpaces(before[0], before[1])
+            assertEquals(listOf("Second", "First"), dao.observe().first().map { it.name })
+        } finally { database.close() }
+    }
     @Test fun workspaceAndLinksPersistAndCascadeOnDelete() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), WorkspaceStore::class.java).build()
         try {

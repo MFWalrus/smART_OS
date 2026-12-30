@@ -17,6 +17,16 @@ data class SpaceLink(@PrimaryKey(autoGenerate = true) val id: Long = 0, val spac
     @Query("SELECT * FROM space_links WHERE spaceId = :id ORDER BY position, label COLLATE NOCASE") fun links(id: Long): Flow<List<SpaceLink>>
     @Insert suspend fun insert(space: Space): Long
     @Update suspend fun update(space: Space)
+    @Query("SELECT * FROM spaces ORDER BY position, name COLLATE NOCASE") suspend fun orderedSpaces(): List<Space>
+    @Query("UPDATE spaces SET position = :position WHERE id = :id") suspend fun setSpacePosition(id: Long, position: Int)
+    @Transaction suspend fun swapSpaces(first: Space, second: Space) {
+        val ordered = orderedSpaces().toMutableList()
+        val firstIndex = ordered.indexOfFirst { it.id == first.id }
+        val secondIndex = ordered.indexOfFirst { it.id == second.id }
+        require(firstIndex >= 0 && secondIndex >= 0) { "A workspace is no longer available." }
+        java.util.Collections.swap(ordered, firstIndex, secondIndex)
+        ordered.forEachIndexed { index, space -> setSpacePosition(space.id, index) }
+    }
     @Delete suspend fun delete(space: Space)
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM space_links WHERE spaceId = :id") suspend fun nextLinkPosition(id: Long): Int
     @Insert suspend fun insertLinkRaw(link: SpaceLink)

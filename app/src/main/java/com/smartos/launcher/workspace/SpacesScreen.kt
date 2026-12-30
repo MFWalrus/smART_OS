@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
     var newName by rememberSaveable { mutableStateOf("") }
     var openFeedback by remember { mutableStateOf("") }
     var pickerFeedback by remember { mutableStateOf("") }
-    LaunchedEffect(openName, loadedSpaces) { if (openName.isNotBlank() && loadedSpaces != null) { val match = spaces.firstOrNull { it.name.equals(openName, true) }; if (match == null) openFeedback = "Space not found: $openName" else { selectedId = match.id; openFeedback = "" }; onNameHandled() } }
+    LaunchedEffect(openName, loadedSpaces) { if (openName.isNotBlank() && loadedSpaces != null) { val matches = spaces.filter { it.name.equals(openName, true) }; when { matches.isEmpty() -> openFeedback = "Space not found: $openName"; matches.size > 1 -> openFeedback = "Multiple spaces share this name; choose one below."; else -> { selectedId = matches.single().id; openFeedback = "" } }; onNameHandled() } }
     LaunchedEffect(openId, loadedSpaces) { if (openId >= 0 && loadedSpaces != null) { val match = spaces.firstOrNull { it.id == openId }; if (match == null) openFeedback = "Space is no longer available." else { selectedId = match.id; openFeedback = "" }; onIdHandled() } }
     val selected = spaces.firstOrNull { it.id == selectedId }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -74,8 +74,8 @@ import kotlinx.coroutines.withContext
             LazyColumn { items(spaces, key = { it.id }) { space ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { selectedId = space.id }, modifier = Modifier.weight(1f)) { Text(space.name) }
-                    TextButton(onClick = { val index = spaces.indexOf(space); if (index > 0) scope.launch { val other = spaces[index - 1]; dao.update(space.copy(position = other.position)); dao.update(other.copy(position = space.position)) } }) { Text("↑") }
-                    TextButton(onClick = { val index = spaces.indexOf(space); if (index < spaces.lastIndex) scope.launch { val other = spaces[index + 1]; dao.update(space.copy(position = other.position)); dao.update(other.copy(position = space.position)) } }) { Text("↓") }
+                    TextButton(onClick = { val index = spaces.indexOf(space); if (index > 0) scope.launch { val other = spaces[index - 1]; dao.swapSpaces(space, other) } }) { Text("↑") }
+                    TextButton(onClick = { val index = spaces.indexOf(space); if (index < spaces.lastIndex) scope.launch { val other = spaces[index + 1]; dao.swapSpaces(space, other) } }) { Text("↓") }
                 }
             } }
         }
