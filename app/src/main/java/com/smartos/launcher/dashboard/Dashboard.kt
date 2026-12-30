@@ -20,18 +20,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /** A locally configurable dashboard using real, available platform data. */
-@Composable fun Dashboard(battery: String, memory: String, storage: String, favorites: List<AppEntry>, spaces: List<Space>, launch: (AppEntry) -> Boolean, openProject: (Long) -> Unit, open: (String) -> Unit) {
+@Composable fun Dashboard(battery: String, memory: String, storage: String, wide: Boolean, favorites: List<AppEntry>, spaces: List<Space>, launch: (AppEntry) -> Boolean, openProject: (Long) -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
+    val notePrefs = remember { context.getSharedPreferences("dashboard", Context.MODE_PRIVATE) }
+    val prefs = remember(wide) { dashboardLayoutPreferences(context, wide) }
     val all = listOf("Clock", "Calendar", "Battery", "Memory", "Storage", "Weather", "Recent files", "Applications", "Projects", "Files", "Terminal", "AI", "Notes")
-    var order by remember { mutableStateOf((prefs.getString("order", null)?.split('|') ?: all).filter { it in all }.distinct() + all.filter { it !in (prefs.getString("order", null)?.split('|') ?: all) }) }
-    var enabled by remember { mutableStateOf(prefs.getStringSet("enabled", all.toSet())?.toSet() ?: all.toSet()) }
-    var compact by remember { mutableStateOf(prefs.getStringSet("compact", emptySet())?.toSet() ?: emptySet()) }
+    var order by remember(wide) { mutableStateOf((prefs.getString("order", null)?.split('|') ?: all).filter { it in all }.distinct() + all.filter { it !in (prefs.getString("order", null)?.split('|') ?: all) }) }
+    var enabled by remember(wide) { mutableStateOf(prefs.getStringSet("enabled", all.toSet())?.toSet() ?: all.toSet()) }
+    var compact by remember(wide) { mutableStateOf(prefs.getStringSet("compact", emptySet())?.toSet() ?: emptySet()) }
     var edit by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf(prefs.getString("note", "") ?: "") }
+    var note by rememberSaveable { mutableStateOf(notePrefs.getString("note", "") ?: "") }
     Column(Modifier.fillMaxSize().padding(8.dp)) {
-        Row { Text("WORKSTATION MODULES", modifier = Modifier.weight(1f)); TextButton(onClick = { edit = !edit }) { Text(if (edit) "DONE" else "CONFIGURE") } }
+        Row { Text(if (wide) "WORKSTATION MODULES" else "MOBILE MODULES", modifier = Modifier.weight(1f)); TextButton(onClick = { edit = !edit }) { Text(if (edit) "DONE" else "CONFIGURE") } }
         if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
         LazyColumn { items(order, key = { it }) { module ->
             if (edit) Row {
@@ -73,7 +74,7 @@ import androidx.compose.ui.unit.dp
                             if (recent.length() == 0) Text("No recent files")
                             else for (i in 0 until recent.length()) { val entry = recent.optJSONObject(i) ?: continue; TextButton(onClick = { runCatching { val uri = Uri.parse(entry.optString("uri")); context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, context.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.onFailure { feedback = "Unable to open recent file." } }) { Text(entry.optString("name", "File")) } }
                         }
-                        "Notes" -> { OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Quick note") }); TextButton(onClick = { prefs.edit().putString("note", note).apply() }) { Text("SAVE NOTE") } }
+                        "Notes" -> { OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Quick note") }); TextButton(onClick = { notePrefs.edit().putString("note", note).apply() }) { Text("SAVE NOTE") } }
                     }
                 }
             }
@@ -90,4 +91,18 @@ import androidx.compose.ui.unit.dp
         }
     }
     Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(now)))
+}
+
+/** One-time migration of old shared layout settings into separate display-mode layouts. */
+fun dashboardLayoutPreferences(context: Context, wide: Boolean): android.content.SharedPreferences {
+    val target = context.getSharedPreferences(if (wide) "dashboard_workstation" else "dashboard_mobile", Context.MODE_PRIVATE)
+    if (!target.getBoolean("initialized", false)) {
+        val old = context.getSharedPreferences("dashboard", Context.MODE_PRIVATE)
+        val edit = target.edit()
+        old.getString("order", null)?.let { edit.putString("order", it) }
+        old.getStringSet("enabled", null)?.let { edit.putStringSet("enabled", it.toSet()) }
+        old.getStringSet("compact", null)?.let { edit.putStringSet("compact", it.toSet()) }
+        edit.putBoolean("initialized", true).apply()
+    }
+    return target
 }

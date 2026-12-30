@@ -14,7 +14,7 @@ The signed debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`
 
 To install on a connected Android device with USB debugging enabled: `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Press Home to select smART_OS. To restore the previous launcher, use Android Settings → Apps → Default apps → Home app, also available from smART_OS settings. Installation and launcher selection have not been verified on a physical device.
 
-The `.github/workflows` directory contains debug-build, emulator, foldable-transition and Termux integration workflows. GitHub Actions has built this project and run emulator checks; see `FEATURE_STATUS.md` for the scope and limitations of those checks. Workflow artifacts include a debug APK and test evidence.
+The `.github/workflows` directory contains debug-build, emulator, foldable-transition, document-provider and Termux integration workflows. GitHub Actions has built this project and run emulator checks; see `FEATURE_STATUS.md` for the scope and limitations of those checks. Workflow artifacts include a debug APK and test evidence.
 
 ## Fedora Linux setup
 
@@ -39,4 +39,4 @@ The launcher needs no account. DataStore and Room store launcher settings, alias
 
 ## Verification
 
-Local debug builds, JVM tests and Android lint have run. GitHub Actions has exercised launcher navigation, terminal output, workspace storage and migration, artwork import, a local AI test endpoint, an official Termux installation, and a simulated foldable transition. Individual runs can fail and should be checked in Actions; a passing subset is not full application verification. No physical phone or real external document provider has been tested. See `FEATURE_STATUS.md` for outstanding work.
+Local debug builds, JVM tests and Android lint have run. GitHub Actions has exercised launcher navigation, terminal output, workspace storage and migration, artwork import, a local AI test endpoint, an official Termux installation, and a simulated foldable transition. Individual runs can fail and should be checked in Actions; a passing subset is not full application verification. The emulator's system storage provider has passed a basic copy/move test; third-party providers and physical phones have not been tested. See `FEATURE_STATUS.md` for outstanding work.
