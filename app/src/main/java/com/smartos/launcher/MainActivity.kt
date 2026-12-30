@@ -93,6 +93,7 @@ private val canvasPresetsKey = stringSetPreferencesKey("canvas_presets")
 private val scanlineKey = booleanPreferencesKey("scanlines")
 private val glowKey = booleanPreferencesKey("terminal_glow")
 private val cursorKey = booleanPreferencesKey("cursor_animation")
+private val animationIntensityKey = floatPreferencesKey("animation_intensity")
 private val canvasMonoKey = booleanPreferencesKey("canvas_mono")
 private val canvasOverlayKey = booleanPreferencesKey("canvas_overlay")
 private val canvasBrightnessKey = floatPreferencesKey("canvas_brightness")
@@ -442,8 +443,9 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 }
                                 Text("smART TERMINAL  //  NATIVE", color = Amber, fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                                 var cursorVisible by remember { mutableStateOf(true) }
-                                val animateCursor = prefs[cursorKey] ?: true
-                                LaunchedEffect(animateCursor) { if (animateCursor) while (true) { cursorVisible = !cursorVisible; delay(600) } else cursorVisible = true }
+                                val animationIntensity = (prefs[animationIntensityKey] ?: 1f).coerceIn(0f, 1f)
+                                val animateCursor = (prefs[cursorKey] ?: true) && animationIntensity > 0f
+                                LaunchedEffect(animateCursor, animationIntensity) { if (animateCursor) while (true) { cursorVisible = !cursorVisible; delay((1500f - 900f * animationIntensity).toLong()) } else cursorVisible = true }
                                 val scroll = rememberScrollState()
                                 LaunchedEffect(lines.size, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
                                 Box(Modifier.weight(1f).fillMaxWidth().border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel)) {
@@ -522,6 +524,8 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[scanlineKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[scanlineKey] = checked } } }); Text("Scanlines") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[glowKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[glowKey] = checked } } }); Text("Terminal phosphor glow") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[cursorKey] ?: true, onCheckedChange = { checked -> scope.launch { context.store.edit { it[cursorKey] = checked } } }); Text("Animate cursor") }
+                Text("Cursor animation intensity (zero disables it)")
+                Slider(value = prefs[animationIntensityKey] ?: 1f, onValueChange = { v -> scope.launch { context.store.edit { it[animationIntensityKey] = v } } }, valueRange = 0f..1f)
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasFlagKey(workstationActive, "overlay")] ?: prefs[canvasOverlayKey] ?: false, onCheckedChange = { checked -> val key = canvasFlagKey(workstationActive, "overlay"); scope.launch { context.store.edit { it[key] = checked } } }); Text("Clock overlay on artwork") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[canvasFlagKey(workstationActive, "mono")] ?: prefs[canvasMonoKey] ?: false, onCheckedChange = { checked -> val key = canvasFlagKey(workstationActive, "mono"); scope.launch { context.store.edit { it[key] = checked } } }); Text("Amber artwork") }
                 Text("${if (workstationActive) "Workstation" else "Mobile"} artwork brightness")
