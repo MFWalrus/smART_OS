@@ -5,7 +5,10 @@ chmod +x gradlew
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p /sdcard/Documents/smartos-test/source /sdcard/Documents/smartos-test/destination
 adb shell "printf 'smart-os-file-test' > /sdcard/Documents/smartos-test/source/example.txt"
+adb shell "printf 'smart-os-move-test' > /sdcard/Documents/smartos-test/source/move.txt"
 mkdir -p document-evidence
+adb shell wm size 1800x1600
+adb shell wm density 240
 adb shell am start -n com.smartos.launcher/.MainActivity
 sleep 5
 adb shell uiautomator dump /sdcard/home.xml
@@ -27,9 +30,7 @@ PY
 )
   adb shell input tap $coordinates
 }
-tap_text document-evidence/home.xml 'Enter command…'
-adb shell input text files
-adb shell input keyevent 66
+tap_text document-evidence/home.xml 'FILES' 
 sleep 4
 adb shell uiautomator dump /sdcard/files.xml
 adb pull /sdcard/files.xml document-evidence/files.xml
@@ -63,3 +64,75 @@ adb shell screencap -p /sdcard/browser.png
 adb pull /sdcard/browser.png document-evidence/browser.png
 grep -q 'source' document-evidence/browser.xml
 grep -q 'destination' document-evidence/browser.xml
+# Exercise copy and move only in disposable emulator storage.
+tap_menu_for() {
+  local xml_path=$1 file_label=$2
+  local coordinates
+  coordinates=$(python3 - "$xml_path" "$file_label" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+nodes=list(ET.parse(sys.argv[1]).getroot().iter('node'))
+def bounds(n): return list(map(int, re.findall(r'\d+', n.attrib.get('bounds',''))))
+file=next((n for n in nodes if sys.argv[2] in n.attrib.get('text','')), None)
+if file is None: raise SystemExit('File not found in UI: '+sys.argv[2])
+f=bounds(file); y=(f[1]+f[3])//2
+menus=[n for n in nodes if n.attrib.get('text') == '⋮']
+if not menus: raise SystemExit('File menu not found')
+menu=min(menus, key=lambda n: abs((bounds(n)[1]+bounds(n)[3])//2-y))
+b=bounds(menu)
+print((b[0]+b[2])//2, (b[1]+b[3])//2)
+PY
+)
+  adb shell input tap $coordinates
+}
+dump_ui() {
+  local name=$1
+  adb shell uiautomator dump /sdcard/smart-ui.xml >/dev/null
+  adb pull /sdcard/smart-ui.xml "document-evidence/$name.xml" >/dev/null
+}
+tap_text document-evidence/browser.xml '▸ source'
+sleep 2
+dump_ui source
+tap_menu_for document-evidence/source.xml 'example.txt'
+sleep 1
+dump_ui source-menu
+tap_text document-evidence/source-menu.xml 'Copy'
+sleep 1
+dump_ui copying
+tap_text document-evidence/copying.xml '← UP'
+sleep 1
+dump_ui root-copy
+tap_text document-evidence/root-copy.xml '▸ destination'
+sleep 1
+dump_ui destination-copy
+tap_text document-evidence/destination-copy.xml 'PASTE'
+sleep 3
+[ "$(adb shell cat /sdcard/Documents/smartos-test/source/example.txt | tr -d '\r')" = 'smart-os-file-test' ]
+[ "$(adb shell cat /sdcard/Documents/smartos-test/destination/example.txt | tr -d '\r')" = 'smart-os-file-test' ]
+printf '%s\n' 'Copy preserved the source and copied the expected bytes.' > document-evidence/results.txt
+dump_ui after-copy
+tap_text document-evidence/after-copy.xml '← UP'
+sleep 1
+dump_ui root-move
+tap_text document-evidence/root-move.xml '▸ source'
+sleep 1
+dump_ui source-move
+tap_menu_for document-evidence/source-move.xml 'move.txt'
+sleep 1
+dump_ui move-menu
+tap_text document-evidence/move-menu.xml 'Move'
+sleep 1
+dump_ui moving
+tap_text document-evidence/moving.xml '← UP'
+sleep 1
+dump_ui root-destination
+tap_text document-evidence/root-destination.xml '▸ destination'
+sleep 1
+dump_ui destination-move
+tap_text document-evidence/destination-move.xml 'MOVE HERE'
+sleep 3
+if adb shell test -e /sdcard/Documents/smartos-test/source/move.txt; then
+  echo 'Move left the source behind.' >&2
+  exit 1
+fi
+[ "$(adb shell cat /sdcard/Documents/smartos-test/destination/move.txt | tr -d '\r')" = 'smart-os-move-test' ]
+printf '%s\n' 'Move transferred the expected bytes and removed the source.' >> document-evidence/results.txt
