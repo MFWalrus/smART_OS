@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mkdir -p document-evidence
+trap 'adb shell uiautomator dump /sdcard/smart-failure.xml >/dev/null 2>&1 || true; adb pull /sdcard/smart-failure.xml document-evidence/failure.xml >/dev/null 2>&1 || true; adb shell screencap -p /sdcard/smart-failure.png >/dev/null 2>&1 || true; adb pull /sdcard/smart-failure.png document-evidence/failure.png >/dev/null 2>&1 || true' ERR
 chmod +x gradlew
 ./gradlew --no-daemon assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -136,3 +138,39 @@ if adb shell test -e /sdcard/Documents/smartos-test/source/move.txt; then
 fi
 [ "$(adb shell cat /sdcard/Documents/smartos-test/destination/move.txt | tr -d '\r')" = 'smart-os-move-test' ]
 printf '%s\n' 'Move transferred the expected bytes and removed the source.' >> document-evidence/results.txt
+dump_ui destination-after-move
+tap_menu_for document-evidence/destination-after-move.xml 'example.txt'
+sleep 1
+dump_ui rename-menu
+tap_text document-evidence/rename-menu.xml 'Rename'
+sleep 1
+dump_ui rename-dialog
+tap_text document-evidence/rename-dialog.xml 'example.txt'
+adb shell input keyevent KEYCODE_MOVE_END
+for unused in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text renamed.txt
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+dump_ui rename-ready
+tap_text document-evidence/rename-ready.xml 'SAVE'
+sleep 3
+if adb shell test -e /sdcard/Documents/smartos-test/destination/example.txt; then
+  echo 'Rename left the old destination name.' >&2
+  exit 1
+fi
+[ "$(adb shell cat /sdcard/Documents/smartos-test/destination/renamed.txt | tr -d '\r')" = 'smart-os-file-test' ]
+printf '%s\n' 'Rename preserved the expected bytes.' >> document-evidence/results.txt
+dump_ui before-delete
+tap_menu_for document-evidence/before-delete.xml 'move.txt'
+sleep 1
+dump_ui delete-menu
+tap_text document-evidence/delete-menu.xml 'Delete'
+sleep 1
+dump_ui delete-confirm
+tap_text document-evidence/delete-confirm.xml 'DELETE'
+sleep 3
+if adb shell test -e /sdcard/Documents/smartos-test/destination/move.txt; then
+  echo 'Confirmed deletion did not remove the disposable file.' >&2
+  exit 1
+fi
+printf '%s\n' 'Confirmed deletion removed the disposable file.' >> document-evidence/results.txt
