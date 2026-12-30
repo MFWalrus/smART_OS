@@ -91,6 +91,7 @@ private val mobileBanner = stringPreferencesKey("mobile_banner")
 private val wideBanner = stringPreferencesKey("wide_banner")
 private val canvasPresetsKey = stringSetPreferencesKey("canvas_presets")
 private val scanlineKey = booleanPreferencesKey("scanlines")
+private val mobileAmberKey = booleanPreferencesKey("mobile_amber_images")
 private val glowKey = booleanPreferencesKey("terminal_glow")
 private val cursorKey = booleanPreferencesKey("cursor_animation")
 private val animationIntensityKey = floatPreferencesKey("animation_intensity")
@@ -385,12 +386,12 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 val filteredApps = apps.filter { app -> app.label.contains(query, true) && (letter.isBlank() || app.label.startsWith(letter, true)) && (!onlyFavorites || app.packageName + "/" + app.className in favorites) && (categoryFilter.isBlank() || (prefs[stringPreferencesKey("category_${app.packageName}")] ?: "").contains(categoryFilter, true)) }
                                 if (gridView) LazyVerticalGrid(columns = GridCells.Adaptive(90.dp), modifier = Modifier.weight(1f)) { items(filteredApps, key = { it.packageName + it.className }) { app ->
                                     Column(Modifier.padding(4.dp).clickable { if (dockEdit >= 0) { val slot = dockEdit; val slotWide = dockEditWide; scope.launch { context.store.edit { it[dockKeys(slotWide)[slot]] = app.packageName + "/" + app.className } }; dockEdit = -1; page = "Home" } else launchTracked(app) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                        AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], (prefs[appIconSizeKey] ?: 42f).dp)
+                                        AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], (prefs[appIconSizeKey] ?: 42f).dp, !wide && prefs[mobileAmberKey] == true)
                                         Text(app.label, maxLines = 2, fontSize = 11.sp)
                                     }
                                 } } else LazyColumn(Modifier.weight(1f)) { items(filteredApps, key = { it.packageName + it.className }) { app ->
                                     Row(Modifier.fillMaxWidth().clickable { if (dockEdit >= 0) { val slot = dockEdit; val slotWide = dockEditWide; scope.launch { context.store.edit { it[dockKeys(slotWide)[slot]] = app.packageName + "/" + app.className } }; dockEdit = -1; page = "Home" } else launchTracked(app) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], ((prefs[appIconSizeKey] ?: 42f) * .86f).dp)
+                                        AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], ((prefs[appIconSizeKey] ?: 42f) * .86f).dp, !wide && prefs[mobileAmberKey] == true)
                                         Text(app.label, Modifier.weight(1f).padding(start = 12.dp), color = Cream)
                                         var menuOpen by remember(app.packageName, app.className) { mutableStateOf(false) }
                                         Box {
@@ -416,7 +417,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                             else -> {
                                 if (page == "Home") {
                                     if (wide) OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, placeholder = { Text("Enter a command…", fontFamily = FontFamily.Monospace) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (loadedPrefs != null) { run(input); input = ""; keyboard?.hide() } }), trailingIcon = { TextButton(modifier = Modifier.testTag("terminal-run"), enabled = loadedPrefs != null, onClick = { run(input); input = ""; keyboard?.hide() }) { Text("RUN") } })
-                                    if (!compactTerminal) Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false, prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
+                                    if (!compactTerminal) Banner(prefs[if (wide) wideBanner else mobileBanner], wide, prefs[scanlineKey] ?: false, (prefs[canvasFlagKey(wide, "mono")] ?: prefs[canvasMonoKey] ?: false) || (!wide && prefs[mobileAmberKey] == true), prefs[canvasFloatKey(wide, "brightness")] ?: prefs[canvasBrightnessKey] ?: 1f, prefs[canvasFloatKey(wide, "x")] ?: prefs[canvasPositionKey] ?: 0f, prefs[canvasFloatKey(wide, "y")] ?: 0f, prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey] ?: false)
                                     if (!wide && !compactTerminal && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide && !separatingVertical && !compactTerminal) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, color = Cream, fontSize = 11.sp, lineHeight = 22.sp) }
@@ -433,7 +434,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                             val favoriteIds = prefs[favoritesKey] ?: emptySet()
                                             val quickApps = apps.filter { it.packageName + "/" + it.className in favoriteIds }.take(4)
                                             if (quickApps.isEmpty()) TextButton(onClick = { page = "Applications" }) { Text("OPEN LIBRARY", fontSize = 10.sp) }
-                                            else Row(Modifier.horizontalScroll(rememberScrollState())) { quickApps.forEach { app -> TextButton(onClick = { launchTracked(app) }, contentPadding = PaddingValues(4.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], 26.dp); Text(app.label, fontSize = 9.sp, maxLines = 1) } } } }
+                                            else Row(Modifier.horizontalScroll(rememberScrollState())) { quickApps.forEach { app -> TextButton(onClick = { launchTracked(app) }, contentPadding = PaddingValues(4.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { AppIcon(app, prefs[stringPreferencesKey("icon_${app.packageName}")], 26.dp, !wide && prefs[mobileAmberKey] == true); Text(app.label, fontSize = 9.sp, maxLines = 1) } } } }
                                         }
                                         PanelBox(Modifier.weight(1f)) {
                                             Text("QUICK ACCESS", color = Amber, fontSize = 11.sp)
@@ -479,7 +480,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                 2 -> { page = "Applications"; dockEdit = -1 }
                                 3 -> openOrNotify(context, Intent("android.media.action.STILL_IMAGE_CAMERA"), "No camera app is available.")
                             }
-                        }, shape = RoundedCornerShape(5.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { if (selectedDockApp != null) AppIcon(selectedDockApp, prefs[stringPreferencesKey("icon_${selectedDockApp.packageName}")], 20.dp) else Icon(listOf(Icons.Default.Phone, Icons.Default.Chat, Icons.Default.Apps, Icons.Default.CameraAlt)[index], contentDescription = null, modifier = Modifier.size(20.dp)); Text(selectedDockApp?.label ?: label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                        }, shape = RoundedCornerShape(5.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Line), contentPadding = PaddingValues(horizontal = 2.dp, vertical = 5.dp), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) { Column(horizontalAlignment = Alignment.CenterHorizontally) { if (selectedDockApp != null) AppIcon(selectedDockApp, prefs[stringPreferencesKey("icon_${selectedDockApp.packageName}")], 20.dp, !wide && prefs[mobileAmberKey] == true) else Icon(listOf(Icons.Default.Phone, Icons.Default.Chat, Icons.Default.Apps, Icons.Default.CameraAlt)[index], contentDescription = null, modifier = Modifier.size(20.dp)); Text(selectedDockApp?.label ?: label, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                     }
                 }
             }
@@ -521,6 +522,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                         if (preset.has("overlay")) p[canvasFlagKey(widePreset, "overlay")] = preset.optBoolean("overlay")
                     } } }, modifier = Modifier.weight(1f)) { Text("USE ${preset.optString("name")}") }; TextButton(onClick = { scope.launch { context.store.edit { p -> p[canvasPresetsKey] = (p[canvasPresetsKey] ?: emptySet()) - saved } } }) { Text("REMOVE") } }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[mobileAmberKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[mobileAmberKey] = checked } } }); Text("Amber-tint mobile artwork and app icons") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[scanlineKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[scanlineKey] = checked } } }); Text("Scanlines") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[glowKey] ?: false, onCheckedChange = { checked -> scope.launch { context.store.edit { it[glowKey] = checked } } }); Text("Terminal phosphor glow") }
                 Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(prefs[cursorKey] ?: true, onCheckedChange = { checked -> scope.launch { context.store.edit { it[cursorKey] = checked } } }); Text("Animate cursor") }
@@ -576,14 +578,18 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
         }.getOrNull() } }
     }
     Box(Modifier.fillMaxWidth().height(if (wide) 125.dp else 112.dp).padding(top = 6.dp).border(1.dp, Line, RoundedCornerShape(5.dp)).background(Panel), contentAlignment = Alignment.Center) {
-        bitmap?.let { picture -> Image(picture, contentDescription = "Your banner artwork", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(position, verticalPosition), colorFilter = if (monochrome) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(.299f,.587f,.114f,0f,0f, .209f,.411f,.080f,0f,0f, .036f,.070f,.014f,0f,0f, 0f,0f,0f,1f,0f))) else null, alpha = brightness) }
-        if (bitmap == null) Image(painter = androidx.compose.ui.res.painterResource(R.drawable.default_canvas), contentDescription = "Retro-futurist city at sunset", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alpha = brightness)
+        bitmap?.let { picture -> Image(picture, contentDescription = "Your banner artwork", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(position, verticalPosition), colorFilter = if (monochrome) amberImageFilter() else null, alpha = brightness) }
+        if (bitmap == null) Image(painter = androidx.compose.ui.res.painterResource(R.drawable.default_canvas), contentDescription = "Retro-futurist city at sunset", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, colorFilter = if (monochrome) amberImageFilter() else null, alpha = brightness)
         if (overlay) Clock()
         if (scanlines) Canvas(Modifier.fillMaxSize()) { var y = 0f; while (y < size.height) { drawLine(Color.Black.copy(alpha = .24f), androidx.compose.ui.geometry.Offset(0f,y), androidx.compose.ui.geometry.Offset(size.width,y), 1f); y += 4.dp.toPx() } }
     }
 }
 
-@Composable private fun AppIcon(app: AppEntry, customUri: String?, size: Dp) {
+private fun amberImageFilter() = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+    androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(.299f,.587f,.114f,0f,0f, .209f,.411f,.080f,0f,0f, .036f,.070f,.014f,0f,0f, 0f,0f,0f,1f,0f))
+)
+
+@Composable private fun AppIcon(app: AppEntry, customUri: String?, size: Dp, monochrome: Boolean = false) {
     val context = LocalContext.current
     val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, app.packageName, app.className, customUri) {
         value = withContext(Dispatchers.IO) {
@@ -596,5 +602,5 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
             custom ?: runCatching { context.packageManager.getActivityIcon(ComponentName(app.packageName, app.className)).toBitmap(96, 96).asImageBitmap() }.getOrNull()
         }
     }
-    icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }
+    icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(size), colorFilter = if (monochrome) amberImageFilter() else null) }
 }
