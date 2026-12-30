@@ -14,13 +14,24 @@ The signed debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`
 
 To install on a connected Android device with USB debugging enabled: `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Press Home to select smART_OS. To restore the previous launcher, use Android Settings → Apps → Default apps → Home app, also available from smART_OS settings. Installation and launcher selection have not been verified on a physical device.
 
-The `.github/workflows` directory has separate debug-build and Android emulator-test workflows. For GitHub Actions, upload the project contents to an authorized repository root, including the hidden `.github` directory and Gradle wrapper. These workflows have not been run in a hosted repository.
+The `.github/workflows` directory contains debug-build, emulator, foldable-transition and Termux integration workflows. GitHub Actions has built this project and run emulator checks; see `FEATURE_STATUS.md` for the scope and limitations of those checks. Workflow artifacts include a debug APK and test evidence.
+
+## Fedora Linux setup
+
+1. Install JDK 17 and unzip: `sudo dnf install java-17-openjdk-devel unzip`.
+2. Install [Android Studio for Linux](https://developer.android.com/studio/install) and use its SDK Manager to install Android SDK Platform 35, Android SDK Build-Tools 35.0.0, and Android SDK Platform-Tools. Accept the displayed SDK licenses.
+3. Open this project in Android Studio, or set `ANDROID_HOME` to the SDK location shown in SDK Manager (usually `$HOME/Android/Sdk`) and run the build command above from the project directory. The Gradle wrapper downloads Gradle and dependencies on the first connected build.
+4. To run instrumented tests, connect an authorized Android device or start an emulator and run `./gradlew connectedDebugAndroidTest`. The foldable and Termux scripts in `scripts/` are intended for isolated test emulators; the Termux script installs and configures Termux on that emulator.
 
 ## Termux
 
 Termux is optional. `termux` attempts to open the installed app. To enable `linux` command requests, install a compatible official Termux version, open it once, enable the option in smART_OS, grant `com.termux.permission.RUN_COMMAND` through Android settings, and set `allow-external-apps=true` in Termux's `~/.termux/termux.properties` according to [Termux's RUN_COMMAND documentation](https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent). Each request is confirmed individually. This permission enables commands with the user's Termux privileges; enable it only for a launcher build you trust.
 
-Commands execute a named executable in Termux's standard `usr/bin`, with literal arguments and a configurable home-relative working directory. Shell operators and variable expansion are not interpreted. Background results are requested via Termux's documented pending-intent mechanism, but output can be delayed, truncated, or unavailable; no real Termux/device test has been performed. If service execution fails, open Termux directly.
+Commands execute a named executable in Termux's standard `usr/bin`, with literal arguments and a configurable home-relative working directory. Shell operators and variable expansion are not interpreted. Background results are requested via Termux's documented pending-intent mechanism; output can be delayed, truncated, or unavailable. An API 35 emulator test has run an authorized command in an official Termux installation and received its output. This does not verify every device, Termux installation, or command. If service execution fails, open Termux directly.
+
+## Remote workstation shortcuts
+
+The `remote` command and the workstation sidebar open a local list of SSH, RDP, and VNC addresses. Selecting one asks Android to open a compatible installed client. smART_OS does not implement those protocols itself; availability and connection security depend on the chosen client. Do not put credentials in an address: enter them in the remote client. These shortcuts have not yet been tested with every client.
 
 ## Privacy and permissions
 
@@ -28,4 +39,4 @@ The launcher needs no account. DataStore and Room store launcher settings, alias
 
 ## Verification
 
-Local Gradle builds have produced a debug APK; terminal unit tests and Android lint have run. Android instrumentation tests have been written and their APK built, but have not been run because local software emulators failed to complete Android boot. No physical phone, foldable, Termux, document provider or AI endpoint has been tested. The exact final build/test result should be read alongside `FEATURE_STATUS.md`.
+Local debug builds, JVM tests and Android lint have run. GitHub Actions has exercised launcher navigation, terminal output, workspace storage and migration, artwork import, a local AI test endpoint, an official Termux installation, and a simulated foldable transition. Individual runs can fail and should be checked in Actions; a passing subset is not full application verification. No physical phone or real external document provider has been tested. See `FEATURE_STATUS.md` for outstanding work.
