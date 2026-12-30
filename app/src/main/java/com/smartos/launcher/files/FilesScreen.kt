@@ -101,7 +101,7 @@ import androidx.documentfile.provider.DocumentFile
                         val parent = DocumentsContract.buildDocumentUriUsingTree(root, docId)
                         SafeCopy.copy(context, Uri.parse(sourceUri), parent, shouldMove)
                     } }
-                    feedback = result.getOrElse { "Copy or move failed. Check the destination for a partial item: ${it.message}" }; clipboard = null; revision++
+                    feedback = result.getOrElse { "Copy or move failed. Check the destination for a partial item: ${it.message}" }; clipboard = null; searchResults = null; revision++
                 }
             }) { Text(if (moveSource) "MOVE HERE" else "PASTE") }
         }
@@ -153,8 +153,25 @@ import androidx.documentfile.provider.DocumentFile
             }
         } }
     }
-    renameUri?.let { raw -> AlertDialog(onDismissRequest = { renameUri = null }, title = { Text("Rename") }, text = { OutlinedTextField(filename, { filename = it }, singleLine = true) }, confirmButton = { TextButton(onClick = { val ok = runCatching { DocumentFile.fromSingleUri(context, Uri.parse(raw))?.renameTo(filename) == true }.getOrDefault(false); feedback = if (ok) "Renamed." else "Rename failed."; revision++; renameUri = null }) { Text("SAVE") } }, dismissButton = { TextButton(onClick = { renameUri = null }) { Text("CANCEL") } }) }
-    deleteUri?.let { raw -> AlertDialog(onDismissRequest = { deleteUri = null }, title = { Text("Delete this item?") }, text = { Text("Deletion is handled by the selected storage provider and may be permanent.") }, confirmButton = { TextButton(onClick = { val ok = runCatching { DocumentFile.fromSingleUri(context, Uri.parse(raw))?.delete() == true }.getOrDefault(false); feedback = if (ok) "Deleted." else "Delete failed."; revision++; deleteUri = null }) { Text("DELETE") } }, dismissButton = { TextButton(onClick = { deleteUri = null }) { Text("CANCEL") } }) }
+    renameUri?.let { raw -> AlertDialog(onDismissRequest = { renameUri = null }, title = { Text("Rename") }, text = { OutlinedTextField(filename, { filename = it }, singleLine = true) }, confirmButton = { TextButton(enabled = filename.isNotBlank(), onClick = {
+        val desiredName = filename.trim()
+        renameUri = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { DocumentsContract.renameDocument(context.contentResolver, Uri.parse(raw), desiredName) != null } }
+            feedback = result.fold({ if (it) "Renamed." else "Rename failed." }, { "Rename failed: ${it.message ?: "provider error"}" })
+            searchResults = null
+            revision++
+        }
+    }) { Text("SAVE") } }, dismissButton = { TextButton(onClick = { renameUri = null }) { Text("CANCEL") } }) }
+    deleteUri?.let { raw -> AlertDialog(onDismissRequest = { deleteUri = null }, title = { Text("Delete this item?") }, text = { Text("Deletion is handled by the selected storage provider and may be permanent.") }, confirmButton = { TextButton(onClick = {
+        deleteUri = null
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(raw)) } }
+            feedback = result.fold({ if (it) "Deleted." else "Delete failed." }, { "Delete failed: ${it.message ?: "provider error"}" })
+            searchResults = null
+            revision++
+        }
+    }) { Text("DELETE") } }, dismissButton = { TextButton(onClick = { deleteUri = null }) { Text("CANCEL") } }) }
 }
 
 @Composable private fun FileThumbnail(uri: Uri) {
