@@ -154,6 +154,10 @@ sleep 1
 dump_ui rename-ready
 tap_text document-evidence/rename-ready.xml 'SAVE'
 sleep 3
+dump_ui after-rename
+adb shell ls -la /sdcard/Documents/smartos-test/destination > document-evidence/destination-after-rename.txt
+adb shell screencap -p /sdcard/after-rename.png
+adb pull /sdcard/after-rename.png document-evidence/after-rename.png
 if adb shell test -e /sdcard/Documents/smartos-test/destination/example.txt; then
   echo 'Rename left the old destination name.' >&2
   exit 1
