@@ -35,6 +35,8 @@ The `remote` command and the workstation sidebar open a local list of SSH, RDP, 
 
 ## Privacy and permissions
 
+See `PERMISSIONS.md` for the declared permissions, document access, external app handoffs, and security boundaries.
+
 The launcher needs no account. DataStore and Room store launcher settings, aliases, command history and spaces locally. User-selected documents use the Storage Access Framework; no all-files access is requested. Linux commands are excluded from stored terminal history. Optional AI connections and weather requests use the internet only when the user requests them. AI API keys are stored using Android encrypted shared preferences; API keys are restricted to HTTPS connections, and their encrypted preference file is excluded from backups. HTTP messages without an API key are unencrypted. No analytics or advertising are included.
 
 ## Verification

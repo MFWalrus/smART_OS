@@ -1,0 +1,13 @@
+# Permissions and platform access
+
+smART_OS is an Android home-screen replacement, not a system OS. Selecting it as the Home app is an Android role/default-app choice; it does not grant root, privileged system access, or access to other apps' private files. The app's settings include a shortcut to Android's Home-app settings so a user can select another launcher.
+
+- **Network state** (`ACCESS_NETWORK_STATE`) is used to show the device's current connection type.
+- **Internet** (`INTERNET`) is used only by features that contact a service, such as a user-requested weather refresh or a user-requested AI message. Core launch, local terminal, spaces and local settings do not require internet.
+- **Termux command permission** (`com.termux.permission.RUN_COMMAND`) is relevant only when compatible Termux is installed and external command execution is enabled. The user must grant the permission in Android settings, enable `allow-external-apps` in Termux, enable the feature in smART_OS, and confirm each request. Commands run with Termux's privileges, not root or smART_OS system privileges. `termux` can open the app without enabling command execution.
+- **Documents and folders** use Android's Storage Access Framework. Access is limited to locations the user selects and can be read-only if the provider grants only read access. The app does not request unrestricted all-files access. Providers can revoke access or differ in what operations they support.
+- **Images** selected for banners and custom app icons are copied to app-private storage for offline use. Workspace links to user-selected files and folders retain provider access when Android permits it; a provider can later revoke that access.
+- **App discovery** uses Android's launchable-activity visibility query plus an explicit query for Termux. It does not request `QUERY_ALL_PACKAGES`.
+- **Phone, messaging, camera, calendar, media, sharing and remote clients** are opened through Android intents. The chosen external app handles its own access and permissions; smART_OS does not request direct camera, call, contact, SMS or calendar permissions for those shortcuts.
+
+Optional AI keys are saved with Android encrypted shared preferences when secure storage is available and are excluded from backup. Keys are required to use HTTPS and endpoint URLs cannot include embedded credentials, query parameters, or fragments. HTTP without a key remains available for user-configured local endpoints and is unencrypted. Remote SSH/RDP/VNC shortcuts hand off to an installed client; credentials belong in that client, and protocol security depends on the client and server.
