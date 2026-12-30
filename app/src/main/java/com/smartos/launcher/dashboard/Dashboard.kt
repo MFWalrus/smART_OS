@@ -10,8 +10,10 @@ import com.smartos.launcher.AppEntry
 import com.smartos.launcher.workspace.Space
 import org.json.JSONArray
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,7 +36,9 @@ import androidx.compose.ui.unit.dp
     Column(Modifier.fillMaxSize().padding(8.dp)) {
         Row { Text(if (wide) "WORKSTATION MODULES" else "MOBILE MODULES", modifier = Modifier.weight(1f)); TextButton(onClick = { edit = !edit }) { Text(if (edit) "DONE" else "CONFIGURE") } }
         if (feedback.isNotBlank()) Text(feedback, color = MaterialTheme.colorScheme.error)
-        LazyColumn { items(order, key = { it }) { module ->
+        val visibleOrder = if (edit) order else order.filter { it in enabled }
+        LazyVerticalGrid(columns = GridCells.Adaptive(if (wide) 200.dp else 160.dp), modifier = Modifier.weight(1f)) {
+            items(visibleOrder, key = { it }, span = { module -> GridItemSpan(if (edit || module !in compact) maxLineSpan else 1) }) { module ->
             if (edit) Row {
                 Checkbox(module in enabled, onCheckedChange = { checked -> enabled = if (checked) enabled + module else enabled - module; prefs.edit().putStringSet("enabled", enabled).apply() })
                 Text(module, modifier = Modifier.weight(1f))
