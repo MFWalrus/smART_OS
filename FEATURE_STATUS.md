@@ -9,7 +9,7 @@ The dashboard supports separately saved mobile and workstation module arrangemen
 - Android debug and instrumentation APKs compile locally, as do JVM tests; Android lint has completed successfully.
 - On an API 35 Android emulator, the general test suite passed app-library navigation, activity recreation, battery output, workspace data and migration, local AI endpoint requests and credential transport restrictions, and local artwork import. The Termux-only test is skipped in this general run.
 - A separate API 35 emulator run installed the official Termux app and passed one authorized command-and-output integration test. This is not a test of every Termux version, Python, Git, Android version, or personal device configuration.
-- An API 35 emulator test selected a disposable folder through Android's document picker and verified ordinary file copy and move against the emulator's system storage provider. Rename, deletion, sharing, failure recovery, and other providers remain unverified.
+- An API 35 emulator test selected a disposable folder through Android's document picker and verified file copy, move, rename, and confirmed deletion against the emulator's system storage provider (commit cde540ca). Sharing, failure recovery, and other providers remain unverified.
 - A foldable-profile emulator initially exposed a separating-hinge layout defect. A revised layout passed a simulated fold/unfold navigation and state-preservation check at commit 7a22d331; physical Pixel Fold behavior remains unverified.
 
 ## Outstanding or incomplete

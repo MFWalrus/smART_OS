@@ -421,7 +421,7 @@ private fun storage(): String { val s = StatFs(android.os.Environment.getDataDir
                                     if (!wide && !compactTerminal && (prefs[canvasFlagKey(wide, "overlay")] ?: prefs[canvasOverlayKey]) != true) Clock()
                                     if (wide && !separatingVertical && !compactTerminal) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         PanelBox(Modifier.weight(1f)) { Text("SYSTEM STATUS", color = Amber); Text("BATTERY   ${batteryLabel(context)}\nMEMORY    ${memory(context)}\nSTORAGE   ${storage()}", fontFamily = FontFamily.Monospace, color = Cream, fontSize = 11.sp, lineHeight = 22.sp) }
-                                        PanelBox(Modifier.weight(1f)) { Clock(); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
+                                        PanelBox(Modifier.weight(1f)) { Clock(compact = true); Text(if (folding?.state == FoldingFeature.State.HALF_OPENED) "FOLD DETECTED" else "PERSONAL OPERATING ENVIRONMENT", fontSize = 9.sp, color = Cream) }
                                         if (!separatingVertical && !narrowWindow) PanelBox(Modifier.weight(1f)) {
                                             Text("PROJECT SPACES", color = Amber, fontSize = 11.sp)
                                             if (workspaces.isEmpty()) TextButton(onClick = { page = "Spaces" }) { Text("CREATE SPACE", fontSize = 10.sp) }
